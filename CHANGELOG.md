@@ -4,6 +4,24 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.3.0-beta.9] — 2026-11-28 (pré-lançamento)
+
+Traz tudo da `1.3.0-beta.8` e as correções pedidas no teste de dezembro. Sem mudança no catálogo (continua na versão 11). Roteiro de teste: item i de `docs\roteiro-teste-fase-9.md`.
+
+### Corrigido
+- **Mapa:** o desenho fica preso na própria área (antes passava por cima do menu lateral e da barra de filtros); o mais afastado é o mundo **uma vez**, ocupando a largura (antes ele se repetia até 7 vezes); cada foto aparece **uma vez só**, mesmo quando o mapa dá a volta; bolinhas que se sobrepõem viram sempre um grupo com número, em qualquer aproximação, inclusive dos dois lados da linha de data (Fiji); a roda do mouse aproxima **no ponteiro** e não mexe em mais nada.
+- **Parecidas › Comparar lado a lado:** o aviso com **Desfazer** aparece por cima da comparação (antes ficava escondido atrás dela); quando a comparação fecha, ele aparece na tela.
+- **Rodapé da seleção:** com fotos agrupadas (RAW+JPEG, Live) marcadas, conta os arquivos do grupo ("2 itens · … · 4 arquivos"), como a cópia; e se atualiza sozinho depois de uma cópia (o "sem backup" sai, como nas miniaturas).
+- **Filtro Tipo:** "2 fotos", "2 arquivos RAW", "2 vídeos" (antes "2 fotos e vídeos" em todos). **Filtro Dispositivo:** um dispositivo que está sendo escaneado mostra "escaneando…" em vez de "0 fotos e vídeos", e a lista se atualiza com a janela aberta.
+- **Pergunte ao FotoAtlas:** a resposta mais específica vem primeiro ("como apago fotos repetidas?" → "Como liberar espaço com fotos repetidas?"): palavras que aparecem em quase todas as respostas ("fotos", "apagar") pesam menos que as raras.
+- **Demonstração:** a `tela_preta.jpg` da pasta "Fotos parecidas" tem data fixa (12/07/2024); antes aparecia na Biblioteca com a hora em que a demonstração foi gerada ("hora incerta").
+
+### Mudado
+- **Parecidas:** os botões de **Mostrar** dizem o que se encontra, com o número de grupos de cada um: **Mesma foto (cópias)**, **Mesma cena** e **Todas, até as duvidosas** (os mesmos três limiares de antes). Embaixo, uma linha explica a opção escolhida com um exemplo. Os selos dos grupos viraram **Mesma foto**, **Mesma cena** e **Duvidosa**; ajuda e Pergunte ao FotoAtlas usam os nomes novos.
+
+### Adicionado
+- **Parecidas › Comparar lado a lado:** selo **Maior qualidade** na foto de maior resolução (no empate, o maior arquivo). Só informa: nenhuma foto é alterada.
+
 ## [1.3.0-beta.8] — 2026-11-28 (pré-lançamento)
 
 Traz tudo da `1.3.0-beta.7`. Sem mudança no catálogo (continua na versão 11). Roteiro de teste: item f de `docs\roteiro-teste-fase-9.md`. ADR 0029.

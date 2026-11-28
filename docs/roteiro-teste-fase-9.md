@@ -15,8 +15,9 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 | f. Fazer backup para um HD, de qualquer origem (celular, pasta do PC, HD, pendrive, cartão) | `1.3.0-beta.6`; qualquer origem na `1.3.0-beta.8` | pronto para testar |
 | g. Pergunte ao FotoAtlas | `1.3.0-beta.6` | pronto para testar |
 | h. O componente dos celulares volta sozinho depois de cair | `1.3.0-beta.7` | pronto para testar |
+| i. Correções do teste de dezembro (mapa, Parecidas, seleção, filtros, Pergunte) | `1.3.0-beta.9` | pronto para testar |
 
-**Para o teste de dezembro, use a `1.3.0-beta.8`:** ela traz tudo da tabela. A beta.7 corrigiu uma falha das betas anteriores (e da 1.2.1): se o componente que lê os celulares caísse, ele não voltava mais até fechar o FotoAtlas. A beta.8 faz o backup do item f valer para qualquer origem, não só celular. Nos comandos abaixo, onde estiver `v1.3.0-beta.N` ou `v1.3.0-beta.7`, pode usar `v1.3.0-beta.8`.
+**Para o teste de dezembro, use a `1.3.0-beta.9`:** ela traz tudo da tabela, com as correções pedidas no teste de dezembro (item i). A beta.7 corrigiu uma falha das betas anteriores (e da 1.2.1): se o componente que lê os celulares caísse, ele não voltava mais até fechar o FotoAtlas. A beta.8 faz o backup do item f valer para qualquer origem, não só celular. Nos comandos abaixo, onde estiver `v1.3.0-beta.N`, `v1.3.0-beta.7` ou `v1.3.0-beta.8`, use `v1.3.0-beta.9`.
 
 ## Antes de começar
 
@@ -27,11 +28,11 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\clean-temp.ps1
 ```
 
-**Abrir a demonstração a partir do código** (na `v1.3.0-beta.7`, a mais nova, que traz todos os itens):
+**Abrir a demonstração a partir do código** (na `v1.3.0-beta.9`, a mais nova, que traz todos os itens):
 ```powershell
 cd C:\dev\fotoatlas
 git fetch --tags
-git checkout v1.3.0-beta.7
+git checkout v1.3.0-beta.9
 powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\run-app.ps1 -DemoPersistente
 ```
 No fim de todo o teste, volte para a versão em desenvolvimento:
@@ -85,20 +86,20 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 
 **a.2. A tela nova.** Clique em **Parecidas** no menu lateral. O cartão do topo mostra "Analisando as fotos…" e depois "11 de 11 fotos analisadas". Se aparecer "Esperando outras tarefas terminarem", é normal: a análise espera a conferência e a leitura das datas.
 
-**a.3. Grupos e níveis.** Com **Mostrar: Até muito parecidas** (padrão), devem aparecer **3 grupos sugeridos**:
-- **Quase idênticas**, 4 fotos (a praia);
-- **Muito parecidas**, 2 fotos (a festa);
-- **Muito parecidas**, 2 fotos (a viagem com o recorte).
+**a.3. Grupos e o que mostrar.** Em **Mostrar** há três botões, cada um com o número de grupos que encontra: **Mesma foto (cópias) · 1**, **Mesma cena · 3** e **Todas, até as duvidosas · 3**. Com **Mesma cena** (padrão), devem aparecer **3 grupos sugeridos**:
+- **Mesma foto**, 4 fotos (a praia);
+- **Mesma cena**, 2 fotos (a festa);
+- **Mesma cena**, 2 fotos (a viagem com o recorte: o corte da demonstração é grande o bastante para cair em "Mesma cena").
 
-As fotos sozinhas e a tela preta não aparecem. Passe o mouse sobre o selo de nível: aparece a explicação. Troque para **Só quase idênticas**: fica só a praia. Troque para **Todas, até "talvez"**: continuam os 3. Volte para **Até muito parecidas**.
+Embaixo dos botões, uma linha explica a opção escolhida, com um exemplo. As fotos sozinhas e a tela preta não aparecem. Passe o mouse sobre o selo de cada grupo: aparece a explicação. Troque para **Mesma foto (cópias)**: fica só a praia, e a linha fala da mesma imagem "em outro tamanho, recortada ou reenviada" (ex.: WhatsApp). Troque para **Todas, até as duvidosas**: continuam os 3, e a linha diz que entram as que o FotoAtlas não tem certeza. Volte para **Mesma cena**.
 
 > Na demonstração, as miniaturas vêm do Windows; o nível de algum grupo pode subir ou descer um degrau em relação à lista acima. Anote se isso acontecer.
 
-**a.4. Comparar lado a lado.** No grupo da praia, clique em **Comparar lado a lado**. Confira, para cada foto: miniatura grande, nome, resolução (a do WhatsApp tem metade da largura e da altura), tamanho, data, câmera ("Google Pixel 7"), cópias, **Onde está** e a situação de backup. A primeira tem a etiqueta **Referência**; as outras, o nível em relação a ela.
+**a.4. Comparar lado a lado.** No grupo da praia, clique em **Comparar lado a lado**. Confira, para cada foto: miniatura grande, nome, resolução (a do WhatsApp tem metade da largura e da altura), tamanho, data, câmera ("Google Pixel 7"), cópias, **Onde está** e a situação de backup. A primeira tem a etiqueta **Referência**; as outras, o nível em relação a ela. Só a original (`IMG_0101.jpg`, maior resolução e maior arquivo) tem o selo **Maior qualidade** — é só um aviso, nenhuma foto muda.
 
 **a.5. Copiar (cópia segura de sempre).** Marque duas fotos: o botão vira "Copiar 2 fotos marcadas para…". Clique e veja que abre o mesmo assistente "Copiar para…" de sempre, com prévia. Pode cancelar.
 
-**a.6. Tirar do grupo e Desfazer.** Clique em **Tirar do grupo** na foto `IMG_0101_editada.jpg`. Ela some da comparação e aparece o aviso "A foto saiu do grupo. Nenhuma foto foi alterada." com **Desfazer**. Feche a comparação: o grupo da praia agora tem 3 fotos. Clique em **Desfazer** (se o aviso já tiver sumido, use **Mostrar de novo as descartadas**, no topo): o grupo volta a ter 4.
+**a.6. Tirar do grupo e Desfazer.** Clique em **Tirar do grupo** na foto `IMG_0101_editada.jpg`. Ela some da comparação e aparece, **dentro da comparação e por cima dela**, o aviso "A foto saiu do grupo. Nenhuma foto foi alterada." com **Desfazer**. Feche a comparação: o grupo da praia agora tem 3 fotos. Clique em **Desfazer** (se o aviso já tiver sumido, use **Mostrar de novo as descartadas**, no topo): o grupo volta a ter 4.
 
 **a.7. Não são parecidas.** No grupo da festa, clique em **Não são parecidas**: o grupo some e aparece o aviso com **Desfazer**. Feche e abra o FotoAtlas: o grupo continua fora (está guardado no catálogo). Clique em **Mostrar de novo as descartadas**: o grupo volta.
 
@@ -106,11 +107,11 @@ As fotos sozinhas e a tela preta não aparecem. Passe o mouse sobre o selo de n�
 ```powershell
 Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos parecidas' -Recurse -File | Select-Object Name, Length, LastWriteTime | Format-Table -AutoSize
 ```
-(`tela_preta.jpg` tem a data do dia em que a pasta foi gerada.)
+(Numa pasta gerada antes da `1.3.0-beta.9`, `tela_preta.jpg` tem a data do dia em que a pasta foi gerada; veja o fim do item i.)
 
 **a.9. Pausar e continuar.** Ainda em **Parecidas**, se a análise estiver rodando, clique em **Pausar** e depois em **Continuar**. Se já terminou, o botão diz **Analisar agora** e não faz nada de novo (tudo já foi analisado).
 
-**a.10. Ajuda.** Clique no **?** (canto inferior esquerdo) com a tela Parecidas aberta: aparecem "Fotos parecidas", o que dá para fazer e o significado dos três selos.
+**a.10. Ajuda.** Clique no **?** (canto inferior esquerdo) com a tela Parecidas aberta: aparecem "Fotos parecidas", o que dá para fazer (com os nomes **Mesma foto (cópias)**, **Mesma cena** e **Todas, até as duvidosas**) e o significado dos três selos: **Mesma foto**, **Mesma cena** e **Duvidosa**.
 
 **Limitações conhecidas:** recortes grandes, fotos giradas ou espelhadas não são reconhecidas como parecidas. Fotos que estão só no celular entram na análise depois que a miniatura delas aparece na Biblioteca (a análise nunca lê do celular sozinha).
 
@@ -223,9 +224,9 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 
 **d.1. Cadastrar.** Abra a demonstração (comando em "Antes de começar", com `v1.3.0-beta.4`). Cadastre a pasta `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Viagens (mapa)` (**Dispositivos › Adicionar dispositivo › Escolher uma pasta…**) e escaneie. Espere a conferência e a leitura das datas terminarem.
 
-**d.2. O mapa sem internet.** Na **Biblioteca**, filtre pelo dispositivo "Viagens (mapa)" e clique em **Mapa** (ao lado de Lista). Em cima: "10 fotos e vídeos com local · 2 sem local (não aparecem)". Embaixo, à direita: "Mapa sem internet: contornos de países e estados (Natural Earth)…". Aparecem os contornos dos países, com bolinhas: uma com **5** no Brasil (ou, conforme o tamanho da janela, **3** no Rio e **2** em São Paulo), uma com **2** em Lisboa, uma em Tóquio e as duas de Fiji, uma em cada ponta do mapa. Como o mapa dá a volta no mundo, com a janela larga os continentes se repetem nas laterais.
+**d.2. O mapa sem internet.** Na **Biblioteca**, filtre pelo dispositivo "Viagens (mapa)" e clique em **Mapa** (ao lado de Lista). Em cima: "10 fotos e vídeos com local · 2 sem local (não aparecem)". Embaixo, à direita: "Mapa sem internet: contornos de países e estados (Natural Earth)…". Aparecem os contornos dos países, com bolinhas: uma com **5** no Brasil (ou, conforme o tamanho da janela, **3** no Rio e **2** em São Paulo), uma com **2** em Lisboa, uma em Tóquio e uma com **2** em Fiji, na ponta direita do mapa (as duas fotos ficam uma de cada lado da linha de data e viram um grupo só). O mundo aparece **uma vez só**, ocupando a largura do mapa, sem passar por cima do menu nem dos filtros.
 
-**d.3. Aproximar e mover.** Use a roda do mouse (aproxima onde está o ponteiro), os botões **+** e **−** à direita, e arraste para mover. Ao aproximar o Brasil, os contornos dos estados aparecem e a bolinha de 5 se separa em Rio (3) e São Paulo (2). Clique numa bolinha com número: o mapa aproxima até ela. Aproximando o Rio, o Cristo (2) e Copacabana (1) se separam. **Ver todos os locais** (o terceiro botão) volta a mostrar tudo. Arrastar para os lados dá a volta no mundo.
+**d.3. Aproximar e mover.** Use a roda do mouse (aproxima onde está o ponteiro), os botões **+** e **−** à direita, e arraste para mover. Ao aproximar o Brasil, os contornos dos estados aparecem e a bolinha de 5 se separa em Rio (3) e São Paulo (2). Clique numa bolinha com número: o mapa aproxima até ela. Aproximando o Rio, o Cristo (2) e Copacabana (1) se separam. **Ver todos os locais** (o terceiro botão) volta a mostrar tudo. Arrastar para os lados dá a volta no mundo, mas cada foto aparece uma vez só; afastar para no mundo inteiro.
 
 **d.4. Detalhes.** Clique numa bolinha sem número (uma foto só): abre o painel de detalhes daquela foto, com a **Localização**.
 
@@ -357,6 +358,8 @@ O primeiro lista os arquivos copiados, nas mesmas pastas de cada origem; o segun
 | o que é cópia conferida? | O que é "cópia conferida"? | Início |
 | por que meu resultado está incompleto? | Por que meu resultado está incompleto? | Comparar |
 | como desfazer uma reorganização? | Como desfazer uma reorganização? | Tarefas |
+| como apago fotos repetidas? | Como liberar espaço com fotos repetidas? | Limpar repetidos |
+| o que é mesma cena? | E fotos parecidas, mas não iguais? | Parecidas |
 
 Clique no botão de cada resposta: a ajuda fecha e abre a tela certa.
 
@@ -391,6 +394,28 @@ Deve aparecer uma linha, com o horário de agora.
 Get-Process fotoatlas -ErrorAction SilentlyContinue | Where-Object { $_.Path -like 'C:\dev\fotoatlas\*' } | Stop-Process
 ```
 Espere 5 segundos e rode de novo o segundo comando do h.1: não deve aparecer nada (o componente também se encerrou, em vez de ficar aberto sozinho). Abra a demonstração de novo com o mesmo comando: tudo continua como estava.
+
+## i. Correções do teste de dezembro (1.3.0-beta.9)
+
+O que foi pedido no teste de dezembro da `1.3.0-beta.8`. Abra a demonstração com `v1.3.0-beta.9` (comando em "Antes de começar"); as pastas já cadastradas continuam valendo.
+
+**i.1. O mapa fica na própria área.** Na **Biblioteca › Mapa**, filtre pelo dispositivo "Viagens (mapa)". Arraste o mapa para todos os lados, aproxime e afaste: nenhum pedaço de país passa por cima do menu lateral, da barra de filtros ou do cabeçalho.
+
+**i.2. Zoom mínimo.** Clique várias vezes em **−** (ou gire a roda do mouse para trás): o mapa para quando o mundo inteiro aparece **uma vez**, ocupando a largura; ele nunca se repete lado a lado.
+
+**i.3. Cada foto uma vez.** Aproxime um pouco e arraste para os lados até passar do Pacífico: os contornos dão a volta, mas cada bolinha aparece **uma vez só** (Tóquio, Fiji). Clique em **Ver todos os locais** para voltar.
+
+**i.4. Fiji agrupada.** Afastado, Fiji aparece como **uma** bolinha com **2** na ponta direita (antes eram duas bolinhas, uma em cima da outra). Ponha o mouse sobre ela e gire a roda para a frente: em nenhum momento duas bolinhas ficam sobrepostas; mais perto, elas se separam em duas bolinhas sem número, uma de cada lado da linha de data.
+
+**i.5. Roda do mouse no cursor.** Clique em **Ver todos os locais** e afaste até o mundo inteiro. Ponha o mouse sobre o **5** do Brasil e gire a roda para a frente: o Brasil fica embaixo do ponteiro o tempo todo (não "foge" para outro lugar) e o **5** se divide em **3** (Rio) e **2** (São Paulo).
+
+**i.6. Desfazer visível na comparação (Parecidas).** Siga o a.6: o aviso com **Desfazer** aparece por cima da comparação, e clicar nele traz a foto de volta para o grupo. Num grupo de 2 fotos, **Tirar do grupo** fecha a comparação e o aviso aparece na tela, também clicável. **Não são parecidas** dentro da comparação também fecha a comparação antes de mostrar o aviso.
+
+**i.7. Rodapé da seleção com fotos agrupadas.** Na Biblioteca, filtre pelo dispositivo "Fotos agrupadas" e marque **só** o `IMG_1001.JPG` (RAW+JPEG) e o `IMG_2001.JPG` (Live), como no b.5. O rodapé diz **"2 itens · … · 4 arquivos"** (antes: 2 arquivos) e mostra quantos desses 4 arquivos estão sem backup. Sem desmarcar, copie para uma pasta vazia (como no b.5, com outra pasta nova, por exemplo `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas 2`, cadastrada e escaneada) e espere terminar em **Tarefas**. Volte à Biblioteca: em alguns segundos o rodapé troca sozinho o "sem backup" por "com cópia conferida", igual às miniaturas.
+
+**i.8. Parecidas com nomes novos.** Siga o a.3: os botões **Mesma foto (cópias) · 1**, **Mesma cena · 3** e **Todas, até as duvidosas · 3**, e a linha de explicação com exemplo, que muda conforme a opção. No **?**, a ajuda usa os mesmos nomes (a.10). No **Pergunte ao FotoAtlas**, "o que é mesma cena?" traz "E fotos parecidas, mas não iguais?", que explica as três opções.
+
+**Também corrigido (sem passo próprio):** no filtro **Tipo**, os números dizem "2 fotos", "2 arquivos RAW" e "2 vídeos"; no filtro **Dispositivo**, um dispositivo que ainda está sendo escaneado mostra "escaneando…" em vez de "0 fotos e vídeos"; no **Pergunte ao FotoAtlas**, "como apago fotos repetidas?" traz primeiro "Como liberar espaço com fotos repetidas?". A miniatura preta "de hoje, hora incerta" era a `tela_preta.jpg` da demonstração "Fotos parecidas" (a foto lisa que nunca deve ser sugerida), gravada sem data: ela ficava com a hora em que a pasta foi gerada. Agora ela tem data fixa (12/07/2024 18:05). Numa demonstração gerada antes, ela continua com a data antiga; para ver a correção, comece do zero (comando em "Antes de começar") e cadastre as pastas de novo.
 
 ## Resultado
 
