@@ -82,6 +82,7 @@ fotoatlas/
 - Testes: `dart test` no core, `flutter test` no app, `dotnet test` no helper. Testes de falha matam o processo da CLI em pontos instrumentados.
 - Commits: Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`), pequenos e frequentes.
 - Interface: textos em PT-BR simples (ver seção 3 da spec). Nada de "hash", "MTP" ou "WAL" na tela principal.
+- **Fluxos são genéricos por dispositivo; celular é só um tipo de origem.** Todo fluxo (backup, comparar, copiar, conferir…) aceita qualquer dispositivo que faça sentido — celular, pasta do PC, HD, pendrive, cartão — e, quando couber, mais de um. Textos genéricos dizem "origem" ou o nome do dispositivo; avisos só de celular (desbloquear, "Transferência de arquivos", "Confiar", leitura lenta pelo cabo) aparecem só quando a origem é um celular. Restrição a um tipo só quando houver motivo de segurança (ex.: celular nunca é destino) — e ela é dita na tela (ADR 0029).
 
 ## Comandos úteis
 

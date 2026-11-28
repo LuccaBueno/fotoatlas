@@ -48,3 +48,4 @@ Modelo:
 | [0026](0026-mapa.md) | Mapa: offline com contornos do Natural Earth embutidos; OpenStreetMap só com consentimento em Configurações; filtro por área | aceita |
 | [0027](0027-limpar-repetidos.md) | Limpar repetidos: mesmo conteúdo no mesmo dispositivo, reconferido na hora, só para a Lixeira (helper recusa remoção definitiva); `operations` refeita na v11 | aceita |
 | [0028](0028-backup-do-celular-e-perguntas.md) | Backup do celular em um assistente (reaproveita escaneamento, comparação e cópia segura; sessão retomável) e "Pergunte ao FotoAtlas" (base offline) | aceita |
+| [0029](0029-backup-de-qualquer-origem.md) | Backup para um HD de qualquer origem (uma ou mais: celular, pasta do PC, HD, pendrive, cartão); origem nunca no mesmo lugar do destino; uma cópia por origem; fluxos genéricos por dispositivo | aceita |

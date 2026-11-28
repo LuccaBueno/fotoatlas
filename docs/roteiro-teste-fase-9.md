@@ -12,11 +12,11 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 | c. Importação do Google Fotos (Takeout) | `1.3.0-beta.3` | pronto para testar |
 | d. Mapa | `1.3.0-beta.4` | pronto para testar |
 | e. Limpar repetidos e números clicáveis | `1.3.0-beta.5` | pronto para testar |
-| f. Backup do celular em um assistente | `1.3.0-beta.6` | pronto para testar |
+| f. Fazer backup para um HD, de qualquer origem (celular, pasta do PC, HD, pendrive, cartão) | `1.3.0-beta.6`; qualquer origem na `1.3.0-beta.8` | pronto para testar |
 | g. Pergunte ao FotoAtlas | `1.3.0-beta.6` | pronto para testar |
 | h. O componente dos celulares volta sozinho depois de cair | `1.3.0-beta.7` | pronto para testar |
 
-**Para o teste de dezembro, use a `1.3.0-beta.7`:** ela traz tudo da tabela e corrige uma falha das betas anteriores (e da 1.2.1). Se o componente que lê os celulares caísse, ele não voltava mais até fechar o FotoAtlas. Nos comandos abaixo, onde estiver `v1.3.0-beta.N`, pode usar `v1.3.0-beta.7`.
+**Para o teste de dezembro, use a `1.3.0-beta.8`:** ela traz tudo da tabela. A beta.7 corrigiu uma falha das betas anteriores (e da 1.2.1): se o componente que lê os celulares caísse, ele não voltava mais até fechar o FotoAtlas. A beta.8 faz o backup do item f valer para qualquer origem, não só celular. Nos comandos abaixo, onde estiver `v1.3.0-beta.N` ou `v1.3.0-beta.7`, pode usar `v1.3.0-beta.8`.
 
 ## Antes de começar
 
@@ -299,39 +299,50 @@ Start-Process 'shell:RecycleBinFolder'
 
 **Limitações conhecidas:** pendrive e cartão de memória ficam de fora (no Windows eles não têm Lixeira); se a Lixeira de um disco estiver desligada, nada sai dele e o motivo aparece em Tarefas. Celular nunca entra. O FotoAtlas não restaura sozinho: é pela Lixeira do Windows. Fechar o app no meio de uma limpeza não perde nada (é testado automaticamente matando o processo em cada passo); com 4 arquivos ela termina rápido demais para testar à mão.
 
-## f. Backup do celular em um assistente (1.3.0-beta.6)
+## f. Fazer backup para um HD, de qualquer origem (1.3.0-beta.6; generalizado na 1.3.0-beta.8)
 
-Usa o **celular simulado** "Pixel" e a pasta "HD" da demonstração (fotos sintéticas). O Pixel simulado lê devagar (3 s por arquivo), o que dá tempo de pausar no meio. Abra a demonstração com o celular simulado (na `v1.3.0-beta.7`):
+Na beta.6 o assistente só aceitava celular. Na **beta.8** ele vale para qualquer origem — celular, pasta do PC, outro HD, pendrive ou cartão — e para mais de uma de uma vez. O destino é sempre um HD, e a origem nunca pode estar no mesmo lugar do destino.
+
+Usa o **celular simulado** "Pixel", a pasta "Câmera" (no papel de uma pasta do PC) e a pasta "HD" da demonstração (fotos sintéticas). O Pixel simulado lê devagar (3 s por arquivo), o que dá tempo de pausar no meio. Abra a demonstração com o celular simulado (na `v1.3.0-beta.8`):
 ```powershell
 cd C:\dev\fotoatlas
 git fetch --tags
-git checkout v1.3.0-beta.7
+git checkout v1.3.0-beta.8
 powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\run-app.ps1 -DemoPersistente -CelularSimulado
 ```
 
-**f.1. Preparar o "HD".** Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, cadastre `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD` (não escaneie ainda). Se o Pixel já estiver cadastrado de testes anteriores, tudo bem.
+Se você já fez este item na beta.6 ou na beta.7, as fotos do Pixel já estão no "HD" e o passo 4 vai dizer isso; a "Câmera" ainda não. Para refazer tudo do zero, feche o FotoAtlas e rode `powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\clean-temp.ps1` (apaga só as pastas da demonstração) antes do comando acima.
 
-**f.2. O botão do Início.** No **Início**, logo abaixo do resumo, há o destaque **Fazer backup do celular**. Clique. O assistente mostra à esquerda os 6 passos e, no alto, "Nada é apagado do celular…".
+**f.1. Preparar o "HD".** Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, cadastre `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD` (não escaneie ainda). Se o Pixel ou a Câmera já estiverem cadastrados de testes anteriores, tudo bem.
 
-**f.3. Passo 1 — escolher.** Aparecem os celulares conectados ("Pixel de Teste (simulado)"; se ainda não estiver cadastrado: "Conectado — vai ser cadastrado agora") e os HDs. Escolha o "Pixel de Teste" e o "HD" e clique em **Continuar**.
+**f.2. O botão do Início.** No **Início**, logo abaixo do resumo, há o destaque **Fazer backup para um HD** ("…do celular, de uma pasta do PC, de outro HD, pendrive ou cartão…"). Clique. O assistente mostra à esquerda "Backup para um HD" e os 6 passos e, no alto, "Nada é apagado da origem nem do HD…".
 
-**f.4. Passo 2 — conhecer o HD inteiro.** Como o HD não foi escaneado por inteiro, aparece a explicação "Antes de copiar, preciso conhecer o HD "HD" inteiro. Senão posso copiar fotos que você já tem nele…" e o botão **Escanear "HD"**. Clique: o escaneamento e a conferência aparecem com o progresso; no fim, "está pronto". **Continuar**.
+**f.3. Passo 1 — escolher as origens e o HD.** Em "De onde vêm as fotos" há três grupos: **Celulares**, **Unidades (HD, pendrive, cartão)** e **Pastas**, com **Escolher uma pasta…** no fim. As origens têm caixas de marcar (dá para marcar mais de uma); o HD de destino é um só.
+- Marque o "Pixel de Teste (simulado)" (se ainda não estiver cadastrado: "Celular · Conectado — vai ser cadastrado agora").
+- Clique em **Escolher uma pasta…** e escolha `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\Câmera`. Ela aparece marcada em "Pastas" ("vai ser cadastrada agora"; ou pelo nome, se já estava cadastrada).
+- Em **HD de destino**, escolha o "HD".
+- Nenhum aviso de celular ("desbloquear", "Transferência de arquivos") aparece nesta tela enquanto há celular conectado. Sem nenhum celular conectado, aparece só "Nenhum celular conectado." com o link **Como conectar um celular**.
 
-**f.5. Passo 3 — ler o celular, e pausar no meio.** Clique em **Escanear "Pixel de Teste"**. Durante a conferência aparecem "Conferindo o conteúdo de "Pixel de Teste": N de M arquivos · faltam cerca de …". Clique em **Pausar e continuar depois**: o assistente fecha e o Início passa a mostrar **Continuar o backup do celular**. Feche o FotoAtlas, abra de novo (mesmo comando) e clique em **Continuar o backup do celular**: ele volta no passo 3. Escaneie de novo, espere terminar e clique em **Continuar**.
+**f.4. A origem nunca no mesmo lugar do destino.** Ainda no passo 1, clique em **Escolher uma pasta…** e escolha `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular` (uma pasta **dentro** do HD de destino). Aparece em vermelho: "… fica dentro do HD de destino "HD". Um backup no mesmo HD não protege as fotos se o HD falhar…", e **Continuar** fica desligado. Desmarque essa pasta: o aviso some. Marque o próprio "HD" também como origem (se ele aparecer em "Pastas"): "… é o próprio HD de destino…". Desmarque. Deixe marcados só o Pixel e a Câmera e clique em **Continuar**.
 
-**f.6. Passo 4 — comparar.** Aparece "3 fotos do celular já estão no HD (não serão copiadas) · 3 fotos ainda não estão (…)", com miniaturas de exemplo (passe o mouse para ver o caminho). **Ver a lista completa** mostra os 3: `IMG_20240502_120000.jpg`, `IMG-20240504-WA0001.jpg` e `Screenshot_20240505-180000.png`. Feche e clique em **Continuar**.
+**f.5. Passo 2 — conhecer o HD inteiro.** Se o HD não foi escaneado por inteiro, aparece a explicação "Antes de copiar, preciso conhecer o HD "HD" inteiro. Senão posso copiar fotos que você já tem nele…" e o botão **Escanear "HD"**. Clique: o escaneamento e a conferência aparecem com o progresso; no fim, "está pronto". **Continuar**.
 
-**f.7. Passo 5 — onde guardar.** A pasta sugerida é **Backup do celular** e a organização marcada é **Manter as pastas do celular (recomendado)**. Em "Como vai ficar no HD" aparece o desenho: `HD › Backup do celular › …` com as pastas do celular e quantos arquivos vão em cada uma. Troque para **Por ano e mês** e veja o desenho mudar; volte para **Manter as pastas do celular** e clique em **Continuar**.
+**f.6. Passo 3 — ler as origens, e pausar no meio.** Aparece "Agora leio as 2 origens…" e, porque uma delas é celular, "Pelo cabo USB o celular é lido devagar: mantenha-o desbloqueado." Há um botão para cada origem: clique em **Escanear "Câmera"** e em **Escanear "Pixel de Teste"**. **Continuar** só liga quando as duas estiverem prontas. Durante a conferência do Pixel aparece "Conferindo o conteúdo de "Pixel de Teste": N de M arquivos · faltam cerca de …". Clique em **Pausar e continuar depois**: o assistente fecha e o Início passa a mostrar **Continuar o backup**. Feche o FotoAtlas, abra de novo (mesmo comando) e clique em **Continuar o backup**: ele volta no passo 3. Escaneie as duas de novo, espere terminar e clique em **Continuar**.
 
-**f.8. Passo 6 — prévia e cópia.** "Vou copiar 3 fotos e vídeos (…) de "Pixel de Teste" para "HD › Backup do celular"", com o espaço livre. Clique em **Copiar 3 arquivos**: o progresso aparece (dá para **Pausar a cópia** e **Continuar a cópia**). No fim: "Pronto: 3 arquivos copiados e conferidos." Clique em **Exportar relatório (CSV)** se quiser (salve em `C:\Users\Lucca-PC\Downloads`).
+**f.7. Passo 4 — comparar.** "Comparei "Pixel de Teste", "Câmera" com o HD "HD" inteiro…" e "3 fotos das 2 origens já estão no HD (não serão copiadas) · 6 fotos ainda não estão (…)" — as 3 do Pixel que faltavam e as 3 da Câmera (se o Pixel já estava 100% de um teste anterior: "6 fotos das 2 origens já estão… · 3 fotos ainda não estão"). **Ver a lista completa** mostra os que faltam: `IMG_20240502_120000.jpg`, `IMG-20240504-WA0001.jpg`, `Screenshot_20240505-180000.png`, `IMG_0001.JPG`, `IMG_0002.JPG` e `IMG_0003.JPG`. Feche e clique em **Continuar**.
 
-**f.9. Comparar de novo.** Clique em **Comparar de novo**: "Sim, 100%: tudo do celular está no HD." Clique em **Terminar**: o Início volta a mostrar **Fazer backup do celular**. Em **Tarefas**, a cópia aparece no histórico. Confira que nada saiu do celular simulado (os arquivos continuam lá):
+**f.8. Passo 5 — onde guardar.** Uma pasta para cada origem, sugerida pelo nome dela: **Backup do celular** para o Pixel e **Backup do PC – Câmera** para a Câmera. A organização marcada é **Manter as pastas da origem (recomendado)**. Em "Como vai ficar no HD" há um desenho por origem ("De "Pixel de Teste":", "De "Câmera":"). Troque a pasta da Câmera para `Backup do celular`: aparece "Use uma pasta diferente para cada origem." e **Continuar** desliga. Volte para `Backup do PC – Câmera`. Troque para **Por ano e mês** e veja os desenhos mudarem; volte para **Manter as pastas da origem** e clique em **Continuar**.
+
+**f.9. Passo 6 — prévia e cópia.** "Vou copiar 6 fotos e vídeos (…) para o HD "HD":", com uma linha por origem ("Pixel de Teste" → "HD › Backup do celular": 3 arquivos; "Câmera" → "HD › Backup do PC – Câmera": 3 arquivos) e o espaço livre. Clique em **Copiar 6 arquivos**: o progresso aparece (dá para **Pausar a cópia** e **Continuar a cópia**). No fim: "Pronto: 6 arquivos copiados e conferidos." Há um **Exportar relatório de "…" (CSV)** para cada pasta (salve em `C:\Users\Lucca-PC\Downloads`, se quiser).
+
+**f.10. Comparar de novo.** Clique em **Comparar de novo**: "Sim, 100%: tudo das 2 origens está no HD." Clique em **Terminar**: o Início volta a mostrar **Fazer backup para um HD**. Em **Tarefas**, aparecem duas cópias no histórico (uma por pasta). Confira os arquivos copiados e que nada saiu das origens:
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular' -Recurse -File | Select-Object FullName
+Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular', 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do PC – Câmera' -Recurse -File | Select-Object FullName
+Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\Câmera' -File | Select-Object Name
 ```
-Deve listar os 3 arquivos copiados, dentro das mesmas pastas do celular.
+O primeiro lista os arquivos copiados, nas mesmas pastas de cada origem; o segundo mostra que `IMG_0001.JPG`, `IMG_0002.JPG` e `IMG_0003.JPG` continuam na Câmera.
 
-**f.10. Fazer de novo.** Abra **Fazer backup do celular** outra vez com o mesmo "Pixel de Teste" e "HD": no passo 4 aparece "Sim, 100%: tudo do celular já está no HD. Não há nada para copiar." e o botão vira **Terminar**.
+**f.11. Fazer de novo, só com uma pasta.** Abra **Fazer backup para um HD** outra vez, marque só a Câmera e o mesmo "HD": no passo 4 aparece "Sim, 100%: tudo de "Câmera" já está no HD. Não há nada para copiar." e o botão vira **Terminar**. Nenhum aviso de celular aparece em nenhum passo.
 
 ## g. Pergunte ao FotoAtlas (1.3.0-beta.6)
 
@@ -339,7 +350,9 @@ Deve listar os 3 arquivos copiados, dentro das mesmas pastas do celular.
 
 | Pergunta | Resposta (título) | Botão leva para |
 | --- | --- | --- |
-| como faço backup do celular? | Como faço backup do celular? | o assistente (**Fazer backup do celular**) |
+| como faço backup do celular? | Como faço backup para um HD (do celular, de uma pasta do PC, de outro HD…)? | o assistente (**Fazer backup para um HD**) |
+| como faço backup de uma pasta do PC? | Como faço backup para um HD (do celular, de uma pasta do PC, de outro HD…)? | o assistente (**Fazer backup para um HD**) |
+| posso usar uma pasta que está no mesmo HD? | Posso fazer backup de uma pasta que já está no HD de destino? | o assistente (**Fazer backup para um HD**) |
 | o app apaga alguma coisa? | O app apaga alguma coisa? | a página "O que o FotoAtlas faz (e o que nunca faz)" |
 | o que é cópia conferida? | O que é "cópia conferida"? | Início |
 | por que meu resultado está incompleto? | Por que meu resultado está incompleto? | Comparar |
@@ -351,7 +364,7 @@ Clique no botão de cada resposta: a ajuda fecha e abre a tela certa.
 
 **g.3. Sem internet.** Desligue o Wi-Fi (ou tire o cabo de rede) e repita uma pergunta: a resposta aparece igual.
 
-**g.4. O que o FotoAtlas faz (e o que nunca faz).** No **?**, clique em **O que o FotoAtlas faz (e o que nunca faz)**: duas listas, "O que ele faz" e "O que ele nunca faz" (nunca apaga nada sozinho nem do celular, nunca sobrescreve, nunca muda a qualidade de uma foto, nunca envia suas fotos para a internet…).
+**g.4. O que o FotoAtlas faz (e o que nunca faz).** No **?**, clique em **O que o FotoAtlas faz (e o que nunca faz)**: duas listas, "O que ele faz" e "O que ele nunca faz" (nunca apaga nada sozinho nem de onde as fotos vêm, nunca sobrescreve, nunca muda a qualidade de uma foto, nunca envia suas fotos para a internet…).
 
 ## h. O componente dos celulares volta sozinho depois de cair (1.3.0-beta.7)
 

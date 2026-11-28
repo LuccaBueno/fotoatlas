@@ -85,7 +85,7 @@ A interface precisa ser **fácil, útil, completa e, acima de tudo, intuitiva**.
 
 ### 3.2. Telas principais (navegação lateral)
 
-1. **Início.** Painel com as respostas às 4 perguntas, alertas ("HD antigo não é verificado há 6 meses") e atalhos para as tarefas mais comuns. (Fase 9, 1.3.0-beta.6: destaque "Fazer backup do celular", um assistente de 6 passos — escolher, HD inteiro, ler o celular, comparar, onde guardar, copiar — que pode ser pausado e continuado; ADR 0028.)
+1. **Início.** Painel com as respostas às 4 perguntas, alertas ("HD antigo não é verificado há 6 meses") e atalhos para as tarefas mais comuns. (Fase 9, 1.3.0-beta.6: destaque de backup, um assistente de 6 passos — escolher, HD inteiro, ler a origem, comparar, onde guardar, copiar — que pode ser pausado e continuado; ADR 0028. Na 1.3.0-beta.8 vira "Fazer backup para um HD": uma ou mais origens de qualquer tipo — celular, pasta do PC, HD, pendrive, cartão —, nunca no mesmo lugar do destino; ADR 0029.)
 2. **Biblioteca.** Galeria em grade e em lista, filtros, seleção e painel de detalhes com todas as localizações conhecidas do item.
    - **Linha do tempo única** pela **data e hora real da captura (até os segundos)**, intercalando fotos e vídeos de todos os dispositivos (celular, câmera, HD) numa só sequência — ex.: a foto da câmera às 14:03:12 aparece entre as do celular de 14:02:50 e 14:05:01. Navegação por ano → mês → dia → **momento**. Conteúdo idêntico em vários lugares aparece uma vez.
    - **Momentos**: grupos automáticos de fotos próximas no tempo (§8), com nome editável; o usuário pode **nomear, juntar e separar** momentos. Isso só muda o catálogo, nunca os arquivos.
