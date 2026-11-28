@@ -128,12 +128,17 @@ class MapCluster {
   /// Um dos conteúdos (o único, quando [count] é 1).
   final int firstId;
 
-  /// Caixa dos pontos, em graus.
+  /// Caixa dos pontos, em graus. [west] > [east] atravessa a linha de data.
   final double west, east, south, north;
 }
 
-/// Agrupa os pontos numa grade de [cellPx] pixels quando o mundo inteiro
-/// mede [worldPx] pixels. Linear no número de pontos.
+/// Raio, em pixels, da bolha de um grupo com [count] itens.
+double mapBubbleRadius(int count) => 13 + 4 * math.log(math.max(1, count)) / math.ln10;
+
+/// Agrupa os pontos quando o mundo inteiro mede [worldPx] pixels: primeiro
+/// numa grade de [cellPx] pixels e depois juntando as bolhas que ainda se
+/// sobrepõem (de células vizinhas, inclusive dos dois lados da linha de
+/// data), até nenhuma encostar em outra. Quase linear no número de pontos.
 List<MapCluster> clusterMapPoints(MapPoints points, {required double worldPx, double cellPx = 56}) {
   final cells = math.max(1, (worldPx / cellPx).floor());
   final acc = <int, _Acc>{};
@@ -142,37 +147,107 @@ List<MapCluster> clusterMapPoints(MapPoints points, {required double worldPx, do
     final x = mercatorX(normalizeLon(lon)), y = mercatorY(lat);
     final cx = math.min(cells - 1, (x * cells).floor());
     final cy = math.min(cells - 1, math.max(0, (y * cells).floor()));
-    (acc[cy * cells + cx] ??= _Acc(points.ids[i], lon, lat)).add(x, y, lon, lat);
+    (acc[cy * cells + cx] ??= _Acc(points.ids[i])).add(x, y, lat);
   }
   return [
-    for (final a in acc.values)
+    for (final a in _mergeOverlapping(acc.values.toList(), worldPx, points.length))
       MapCluster(
-        x: a.sx / a.n,
-        y: a.sy / a.n,
+        x: a.cx - a.cx.floorToDouble(),
+        y: a.cy,
         count: a.n,
         firstId: a.firstId,
-        west: a.w,
-        east: a.e,
+        west: normalizeLon(mercatorLon(a.x0)),
+        east: a.x1 - a.x0 >= 1 ? 180 : normalizeLon(mercatorLon(a.x1)),
         south: a.s,
         north: a.nn,
       ),
   ];
 }
 
+/// Junta os grupos cujas bolhas se sobrepõem. Quem cresceu é conferido de
+/// novo (o centro andou e a bolha aumentou), até nenhuma encostar em outra.
+List<_Acc> _mergeOverlapping(List<_Acc> groups, double worldPx, int total) {
+  // Duas bolhas que se tocam estão a menos de 2 raios máximos: basta olhar as
+  // caixas vizinhas de uma grade com esse lado (as colunas dão a volta).
+  final bin = 2 * mapBubbleRadius(total);
+  final cols = math.max(1, (worldPx / bin).floor());
+  final grid = <int, List<_Acc>>{};
+  int keyOf(_Acc a) => (a.cy * worldPx / bin).floor() * cols + ((a.cx - a.cx.floorToDouble()) * cols).floor() % cols;
+  for (final a in groups) {
+    (grid[a.key = keyOf(a)] ??= []).add(a);
+  }
+  // Os maiores absorvem os menores primeiro (pilha: o maior sai antes).
+  final pending = groups.toList()..sort((a, b) => a.n.compareTo(b.n));
+  final columns = cols >= 3 ? const [-1, 0, 1] : [for (var c = 0; c < cols; c++) c];
+  while (pending.isNotEmpty) {
+    final a = pending.removeLast();
+    if (a.dead) continue;
+    final row = a.key ~/ cols, col = a.key % cols;
+    var grew = false;
+    for (var dr = -1; dr <= 1; dr++) {
+      for (final dc in columns) {
+        final list = grid[(row + dr) * cols + (cols >= 3 ? (col + dc) % cols : dc)];
+        if (list == null) continue;
+        for (var i = list.length - 1; i >= 0; i--) {
+          final b = list[i];
+          if (identical(a, b)) continue;
+          var dx = b.cx - a.cx;
+          dx -= dx.roundToDouble();
+          final dy = b.cy - a.cy;
+          if (math.sqrt(dx * dx + dy * dy) * worldPx < mapBubbleRadius(a.n) + mapBubbleRadius(b.n)) {
+            a.absorb(b);
+            list.removeAt(i);
+            grew = true;
+          }
+        }
+      }
+    }
+    if (!grew) continue;
+    final key = keyOf(a);
+    if (key != a.key) {
+      grid[a.key]!.remove(a);
+      (grid[a.key = key] ??= []).add(a);
+    }
+    pending.add(a);
+  }
+  return [for (final list in grid.values) ...list];
+}
+
 class _Acc {
-  _Acc(this.firstId, double lon, double lat) : w = lon, e = lon, s = lat, nn = lat;
+  _Acc(this.firstId);
   final int firstId;
   int n = 0;
-  double sx = 0, sy = 0;
-  double w, e, s, nn;
+  bool dead = false;
+  int key = 0;
 
-  void add(double x, double y, double lon, double lat) {
+  // x sem dar a volta: depois de juntar pela linha de data pode sair de 0..1.
+  double sx = 0, sy = 0;
+  double x0 = double.infinity, x1 = double.negativeInfinity;
+  double s = double.infinity, nn = double.negativeInfinity;
+
+  double get cx => sx / n;
+  double get cy => sy / n;
+
+  void add(double x, double y, double lat) {
     n++;
     sx += x;
     sy += y;
-    w = math.min(w, lon);
-    e = math.max(e, lon);
+    x0 = math.min(x0, x);
+    x1 = math.max(x1, x);
     s = math.min(s, lat);
     nn = math.max(nn, lat);
+  }
+
+  /// Traz os pontos de [b] para este grupo, pelo lado mais curto do globo.
+  void absorb(_Acc b) {
+    final shift = (cx - b.cx).roundToDouble();
+    sx += b.sx + shift * b.n;
+    sy += b.sy;
+    n += b.n;
+    x0 = math.min(x0, b.x0 + shift);
+    x1 = math.max(x1, b.x1 + shift);
+    s = math.min(s, b.s);
+    nn = math.max(nn, b.nn);
+    b.dead = true;
   }
 }

@@ -27,8 +27,11 @@ void main() {
     expect(await inArea([-23.1, -22.8, -43.4, -43.0]), 3, reason: 'só o Rio');
     expect(await inArea([-20, -15, 178, -178]), 2, reason: 'Fiji, atravessando a linha de data');
     // Afastado (mundo de 256 px): Brasil (5) e Lisboa (2) viram grupos; Tóquio
-    // sozinha; Fiji fica nas duas pontas do mapa (uma de cada lado da linha de data).
+    // sozinha; as duas de Fiji (uma de cada lado da linha de data) viram um
+    // grupo de 2 na borda do mapa.
     final world = clusterMapPoints(all, worldPx: 256);
-    expect(world.map((c) => c.count).toList()..sort(), [1, 1, 1, 2, 5]);
+    expect(world.map((c) => c.count).toList()..sort(), [1, 2, 2, 5]);
+    final fiji = world.firstWhere((c) => c.west > c.east);
+    expect(fiji.count, 2);
   }, skip: skipWithoutTool(ExternalTools.locate().exiftool, 'ExifTool'));
 }

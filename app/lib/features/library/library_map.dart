@@ -34,10 +34,10 @@ class LibraryMapView extends ConsumerStatefulWidget {
   final LibraryIndex index;
 
   @override
-  ConsumerState<LibraryMapView> createState() => _LibraryMapViewState();
+  ConsumerState<LibraryMapView> createState() => LibraryMapViewState();
 }
 
-class _LibraryMapViewState extends ConsumerState<LibraryMapView> {
+class LibraryMapViewState extends ConsumerState<LibraryMapView> {
   static const _minWorld = 256.0;
   static const _maxWorld = 256.0 * (1 << 18);
 
@@ -63,9 +63,9 @@ class _LibraryMapViewState extends ConsumerState<LibraryMapView> {
   }
 
   @override
-  void didUpdateWidget(LibraryMapView old) {
-    super.didUpdateWidget(old);
-    if (!identical(old.index, widget.index) || old.filter != widget.filter) _load();
+  void didUpdateWidget(LibraryMapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.index, widget.index) || oldWidget.filter != widget.filter) _load();
   }
 
   @override
@@ -114,20 +114,29 @@ class _LibraryMapViewState extends ConsumerState<LibraryMapView> {
     _setCamera((x0 + x1) / 2, (y0 + y1) / 2, world);
   }
 
-  double _fitWorld(double w, double h) =>
-      math.min(_size.width / w, (_size.height - 60) / h).clamp(_minWorld, _maxWorld);
+  /// O mais afastado possível: o mundo uma vez só, preenchendo a largura.
+  double get minWorld => math.max(_minWorld, _size.width);
+
+  /// Tamanho atual do mundo em pixels (para os testes).
+  @visibleForTesting
+  double get world => _world;
+
+  double _fitWorld(double w, double h) => math.min(_size.width / w, (_size.height - 60) / h).clamp(minWorld, _maxWorld);
 
   void _setCamera(double cx, double cy, double world) {
-    _world = world.clamp(_minWorld, _maxWorld);
-    _cx = cx - cx.floorToDouble();
+    _world = world.clamp(minWorld, _maxWorld);
+    // No mais afastado o mundo fica inteiro, uma vez só (sem a emenda no meio).
+    _cx = _world <= _size.width + 0.5 ? 0.5 : cx - cx.floorToDouble();
     final half = _size.height / 2 / _world;
     _cy = half >= 0.5 ? 0.5 : cy.clamp(half, 1 - half);
   }
 
+  /// Aproxima ou afasta mantendo parado o ponto do mapa sob [focal] (o
+  /// cursor na rodinha), a não ser na borda de cima ou de baixo do mundo.
   void _zoomAt(Offset focal, double factor) {
     final mx = _cx + (focal.dx - _size.width / 2) / _world;
     final my = _cy + (focal.dy - _size.height / 2) / _world;
-    final world = (_world * factor).clamp(_minWorld, _maxWorld);
+    final world = (_world * factor).clamp(minWorld, _maxWorld);
     setState(() {
       _setCamera(mx - (focal.dx - _size.width / 2) / world, my - (focal.dy - _size.height / 2) / world, world);
     });
@@ -188,7 +197,9 @@ class _LibraryMapViewState extends ConsumerState<LibraryMapView> {
       return;
     }
     setState(() {
-      final x0 = mercatorX(c.west), x1 = mercatorX(c.east);
+      final x0 = mercatorX(c.west);
+      // Oeste > leste: o grupo atravessa a linha de data (o leste vem depois de 1).
+      final x1 = mercatorX(c.east) + (c.west > c.east ? 1 : 0);
       final y0 = mercatorY(c.north), y1 = mercatorY(c.south);
       final before = _world;
       _fitBox(x0, y0, x1, y1);
@@ -227,150 +238,154 @@ class _LibraryMapViewState extends ConsumerState<LibraryMapView> {
         final clusters = _currentClusters;
         final bubbles = <Widget>[];
         for (final c in clusters) {
-          for (final copy in _copies(o.dx, size.width)) {
-            final p = Offset(o.dx + (c.x + copy) * _world, o.dy + c.y * _world);
-            if (p.dx < -40 || p.dy < -40 || p.dx > size.width + 40 || p.dy > size.height + 40) continue;
-            final r = 13 + 4 * math.log(c.count) / math.ln10;
-            bubbles.add(
-              Positioned(
-                left: p.dx - r,
-                top: p.dy - r,
-                width: r * 2,
-                height: r * 2,
-                child: _Bubble(
-                  key: ValueKey('map-cluster-${c.firstId}${copy == 0 ? '' : '@$copy'}'),
-                  count: c.count,
-                  onTap: () => _tapCluster(c),
-                ),
-              ),
-            );
-          }
+          // Cada grupo aparece uma vez só: na volta do mundo mais perto do centro da tela.
+          final copy = (_cx - c.x).roundToDouble();
+          final p = Offset(o.dx + (c.x + copy) * _world, o.dy + c.y * _world);
+          if (p.dx < -40 || p.dy < -40 || p.dx > size.width + 40 || p.dy > size.height + 40) continue;
+          final r = mapBubbleRadius(c.count);
+          bubbles.add(
+            Positioned(
+              left: p.dx - r,
+              top: p.dy - r,
+              width: r * 2,
+              height: r * 2,
+              child: _Bubble(key: ValueKey('map-cluster-${c.firstId}'), count: c.count, onTap: () => _tapCluster(c)),
+            ),
+          );
         }
         return Listener(
           onPointerSignal: (e) {
-            if (e is PointerScrollEvent) _zoomAt(e.localPosition, math.exp(-e.scrollDelta.dy / 300));
+            if (e is! PointerScrollEvent) return;
+            // Só o mapa usa a rodinha; o zoom fica centrado no cursor.
+            GestureBinding.instance.pointerSignalResolver.register(e, (e) {
+              final dy = (e as PointerScrollEvent).scrollDelta.dy.clamp(-300.0, 300.0);
+              _zoomAt(e.localPosition, math.exp(-dy / 300));
+            });
           },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onScaleUpdate: (d) {
-              if (d.scale != 1) {
-                _zoomAt(d.localFocalPoint, d.scale / (_lastScale ?? 1));
-                _lastScale = d.scale;
-              }
-              setState(
-                () => _setCamera(_cx - d.focalPointDelta.dx / _world, _cy - d.focalPointDelta.dy / _world, _world),
-              );
-            },
-            onScaleEnd: (_) => _lastScale = null,
-            child: Stack(
-              key: const ValueKey('library-map'),
-              clipBehavior: Clip.hardEdge,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _MapPainter(
-                      paths: _paths,
-                      origin: o,
-                      world: _world,
-                      tiles: tiles,
-                      images: _tiles,
-                      scheme: theme.colorScheme,
+          child: ClipRect(
+            key: const ValueKey('map-clip'),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onScaleUpdate: (d) {
+                if (d.scale != 1) {
+                  _zoomAt(d.localFocalPoint, d.scale / (_lastScale ?? 1));
+                  _lastScale = d.scale;
+                }
+                setState(
+                  () => _setCamera(_cx - d.focalPointDelta.dx / _world, _cy - d.focalPointDelta.dy / _world, _world),
+                );
+              },
+              onScaleEnd: (_) => _lastScale = null,
+              child: Stack(
+                key: const ValueKey('library-map'),
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _MapPainter(
+                        paths: _paths,
+                        origin: o,
+                        world: _world,
+                        tiles: tiles,
+                        images: _tiles,
+                        scheme: theme.colorScheme,
+                      ),
                     ),
                   ),
-                ),
-                ...bubbles,
-                Positioned(
-                  left: 12,
-                  top: 12,
-                  right: 72,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Material(
-                        color: theme.colorScheme.surface.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(8),
+                  ...bubbles,
+                  Positioned(
+                    left: 12,
+                    top: 12,
+                    right: 72,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Material(
+                          color: theme.colorScheme.surface.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            child: Text(
+                              pts == null
+                                  ? 'Carregando os locais…'
+                                  : '${plural(withPlace, 'foto ou vídeo', 'fotos e vídeos')} com local'
+                                        '${withoutPlace > 0 ? ' · ${formatInt(withoutPlace)} sem local (não aparecem)' : ''}',
+                              key: const ValueKey('map-summary'),
+                            ),
+                          ),
+                        ),
+                        FilledButton.tonalIcon(
+                          key: const ValueKey('map-filter-area'),
+                          onPressed: withPlace == 0
+                              ? null
+                              : () {
+                                  final c = ref.read(libraryControllerProvider.notifier);
+                                  c.setFilter(
+                                    widget.filter.withCondition(FilterCondition(FilterKind.area, values: _visibleArea)),
+                                  );
+                                  c.setView(LibraryView.timeline);
+                                },
+                          icon: const Icon(Icons.crop_free),
+                          label: const Text('Ver as fotos desta área'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    right: 12,
+                    top: 12,
+                    child: Column(
+                      spacing: 6,
+                      children: [
+                        IconButton.filledTonal(
+                          key: const ValueKey('map-zoom-in'),
+                          tooltip: 'Aproximar',
+                          onPressed: () => _zoomAt(size.center(Offset.zero), 2),
+                          icon: const Icon(Icons.add),
+                        ),
+                        IconButton.filledTonal(
+                          key: const ValueKey('map-zoom-out'),
+                          tooltip: 'Afastar',
+                          onPressed: () => _zoomAt(size.center(Offset.zero), 0.5),
+                          icon: const Icon(Icons.remove),
+                        ),
+                        IconButton.filledTonal(
+                          key: const ValueKey('map-fit'),
+                          tooltip: 'Ver todos os locais',
+                          onPressed: () => setState(_fitAll),
+                          icon: const Icon(Icons.fit_screen_outlined),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 8,
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: Material(
+                        color: theme.colorScheme.surface.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(6),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           child: Text(
-                            pts == null
-                                ? 'Carregando os locais…'
-                                : '${plural(withPlace, 'foto ou vídeo', 'fotos e vídeos')} com local'
-                                      '${withoutPlace > 0 ? ' · ${formatInt(withoutPlace)} sem local (não aparecem)' : ''}',
-                            key: const ValueKey('map-summary'),
+                            online
+                                ? 'Mapa online ligado (Configurações › Mapa) · © colaboradores do OpenStreetMap'
+                                : 'Mapa sem internet: contornos de países e estados (Natural Earth). Os locais das fotos '
+                                      'não saem do computador. Para ver ruas, ligue o mapa online em Configurações › Mapa.',
+                            key: ValueKey(online ? 'map-attribution' : 'map-offline-note'),
+                            style: theme.textTheme.bodySmall,
+                            textAlign: TextAlign.right,
                           ),
                         ),
                       ),
-                      FilledButton.tonalIcon(
-                        key: const ValueKey('map-filter-area'),
-                        onPressed: withPlace == 0
-                            ? null
-                            : () {
-                                final c = ref.read(libraryControllerProvider.notifier);
-                                c.setFilter(
-                                  widget.filter.withCondition(FilterCondition(FilterKind.area, values: _visibleArea)),
-                                );
-                                c.setView(LibraryView.timeline);
-                              },
-                        icon: const Icon(Icons.crop_free),
-                        label: const Text('Ver as fotos desta área'),
-                      ),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  right: 12,
-                  top: 12,
-                  child: Column(
-                    spacing: 6,
-                    children: [
-                      IconButton.filledTonal(
-                        key: const ValueKey('map-zoom-in'),
-                        tooltip: 'Aproximar',
-                        onPressed: () => _zoomAt(size.center(Offset.zero), 2),
-                        icon: const Icon(Icons.add),
-                      ),
-                      IconButton.filledTonal(
-                        key: const ValueKey('map-zoom-out'),
-                        tooltip: 'Afastar',
-                        onPressed: () => _zoomAt(size.center(Offset.zero), 0.5),
-                        icon: const Icon(Icons.remove),
-                      ),
-                      IconButton.filledTonal(
-                        key: const ValueKey('map-fit'),
-                        tooltip: 'Ver todos os locais',
-                        onPressed: () => setState(_fitAll),
-                        icon: const Icon(Icons.fit_screen_outlined),
-                      ),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 8,
-                  child: Align(
-                    alignment: Alignment.bottomRight,
-                    child: Material(
-                      color: theme.colorScheme.surface.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(6),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: Text(
-                          online
-                              ? 'Mapa online ligado (Configurações › Mapa) · © colaboradores do OpenStreetMap'
-                              : 'Mapa sem internet: contornos de países e estados (Natural Earth). Os locais das fotos '
-                                    'não saem do computador. Para ver ruas, ligue o mapa online em Configurações › Mapa.',
-                          key: ValueKey(online ? 'map-attribution' : 'map-offline-note'),
-                          style: theme.textTheme.bodySmall,
-                          textAlign: TextAlign.right,
-                        ),
-                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -379,15 +394,6 @@ class _LibraryMapViewState extends ConsumerState<LibraryMapView> {
   }
 
   double? _lastScale;
-
-  /// Cópias do mundo visíveis na horizontal (o mapa dá a volta).
-  Iterable<int> _copies(double ox, double width) sync* {
-    final first = (-ox / _world).floor();
-    final last = ((width - ox) / _world).floor();
-    for (var k = first; k <= last; k++) {
-      yield k;
-    }
-  }
 }
 
 class _Bubble extends StatelessWidget {
@@ -500,7 +506,10 @@ class _MapPainter extends CustomPainter {
     final ocean = dark ? const Color(0xFF15232E) : const Color(0xFFD5E6F0);
     final land = dark ? const Color(0xFF2B3329) : const Color(0xFFF1EFE6);
     final border = dark ? const Color(0xFF6E7A6B) : const Color(0xFF9A9784);
-    canvas.drawRect(Offset.zero & size, Paint()..color = ocean);
+    // Nada sai da área do mapa (nem por cima da barra lateral ou dos filtros).
+    canvas
+      ..clipRect(Offset.zero & size)
+      ..drawRect(Offset.zero & size, Paint()..color = ocean);
 
     // Contornos sempre por baixo: sem internet (ou sem a imagem ainda) o mapa não fica em branco.
     final p = paths;

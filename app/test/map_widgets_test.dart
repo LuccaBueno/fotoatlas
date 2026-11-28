@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotoatlas/features/library/details_panel.dart';
+import 'package:fotoatlas/features/library/library_map.dart';
 import 'package:fotoatlas/features/settings/settings_page.dart';
 import 'package:fotoatlas/main.dart';
 import 'package:fotoatlas_core/fotoatlas_core.dart';
@@ -181,4 +183,196 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('Mapa: recortado na própria área, mundo uma vez só, Fiji agrupada e rodinha centrada no cursor', (
+    tester,
+  ) async {
+    final (core, ids) = await _openWithPlaces(tester, _demoPlaces);
+    tester.view
+      ..physicalSize = const Size(1600, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(FotoAtlasApp(firstRunGuide: false, openCore: () async => core));
+    await _until(tester, () => find.text('Biblioteca').evaluate().isNotEmpty);
+    await tester.tap(find.text('Biblioteca').first);
+    await _until(tester, () => find.byKey(const ValueKey('tile-1')).evaluate().isNotEmpty);
+    await _tap(tester, find.text('Mapa'));
+    await _until(tester, () => _bubbles.evaluate().isNotEmpty);
+
+    // 1. O desenho do mapa fica preso na própria área (antes passava por cima
+    // da barra lateral e dos filtros).
+    final clip = find.byKey(const ValueKey('map-clip'));
+    expect(clip, findsOneWidget);
+    expect(
+      find.descendant(of: clip, matching: find.byKey(const ValueKey('library-map'))),
+      findsOneWidget,
+      reason: 'o mapa inteiro (contornos e bolhas) dentro do recorte',
+    );
+    final area = tester.getRect(clip);
+
+    // 2. Afastar ao máximo mostra o mundo uma vez, preenchendo a largura.
+    final state = tester.state<LibraryMapViewState>(find.byType(LibraryMapView));
+    for (var i = 0; i < 12; i++) {
+      await tester.tap(find.byKey(const ValueKey('map-zoom-out')));
+      await tester.pump();
+    }
+    expect(state.world, closeTo(area.width, 0.5), reason: 'antes: mundo de 256 px repetido 7 vezes');
+    final wheel = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(wheel.hover(area.center));
+    for (var i = 0; i < 5; i++) {
+      await tester.sendEventToBinding(wheel.scroll(const Offset(0, 300)));
+      await tester.pump();
+    }
+    expect(state.world, closeTo(area.width, 0.5), reason: 'a rodinha também para no mundo inteiro');
+
+    // 3 e 4. Cada item uma vez só; as duas de Fiji (uma de cada lado da linha
+    // de data) viram um grupo de 2; nenhuma bolha encosta em outra.
+    Finder bubble(String name) => find.byKey(ValueKey('map-cluster-${ids[name]}'));
+    final fiji = [bubble('fiji_leste.jpg'), bubble('fiji_oeste.jpg')].where((f) => f.evaluate().isNotEmpty).toList();
+    expect(fiji, hasLength(1), reason: 'Fiji: um grupo só');
+    expect(fiji.single, findsOneWidget, reason: 'sem cópia do outro lado do mapa');
+    expect(_bubbleText(tester, fiji.single), '2');
+    expect(_bubbles, findsNWidgets(4), reason: 'Brasil 5, Lisboa 2, Tóquio e Fiji 2');
+    _expectNoOverlap(tester, 'mundo inteiro');
+
+    // Aproximando Fiji pela rodinha: nunca duas bolhas sobrepostas.
+    var at = tester.getCenter(fiji.single);
+    await tester.sendEventToBinding(wheel.hover(at));
+    bool fijiApart() =>
+        bubble('fiji_leste.jpg').evaluate().isNotEmpty && bubble('fiji_oeste.jpg').evaluate().isNotEmpty;
+    for (var i = 0; i < 40 && !fijiApart(); i++) {
+      await tester.sendEventToBinding(wheel.scroll(const Offset(0, -100)));
+      await tester.pump();
+      _expectNoOverlap(tester, 'Fiji, passo $i');
+    }
+    expect(bubble('fiji_leste.jpg'), findsOneWidget, reason: 'mais perto, cada uma sozinha, as duas na tela');
+    expect(bubble('fiji_oeste.jpg'), findsOneWidget);
+
+    // 5. A rodinha aproxima centrada no cursor: o Brasil fica sob o mouse e o 5
+    // se divide em Rio 3 e São Paulo 2.
+    await tester.tap(find.byKey(const ValueKey('map-fit')));
+    for (var i = 0; i < 12; i++) {
+      await tester.tap(find.byKey(const ValueKey('map-zoom-out')));
+      await tester.pump();
+    }
+    final brasilNames = ['rio1.jpg', 'rio2.jpg', 'rio3.jpg', 'sp1.jpg', 'sp2.jpg'];
+    List<Finder> brasil() => [
+      for (final n in brasilNames)
+        if (bubble(n).evaluate().isNotEmpty) bubble(n),
+    ];
+    expect(brasil(), hasLength(1));
+    expect(_bubbleText(tester, brasil().single), '5');
+    at = tester.getCenter(brasil().single);
+    await tester.sendEventToBinding(wheel.hover(at));
+    var split = <String>[];
+    for (var i = 0; i < 40 && split.isEmpty; i++) {
+      await tester.sendEventToBinding(wheel.scroll(const Offset(0, -100)));
+      await tester.pump();
+      _expectNoOverlap(tester, 'Brasil, passo $i');
+      final found = brasil();
+      // O centro dos 5 (média pesada pelo número de cada grupo) não sai de baixo do cursor.
+      var sum = Offset.zero, n = 0;
+      for (final f in found) {
+        final t = _bubbleText(tester, f);
+        final k = t.isEmpty ? 1 : int.parse(t);
+        sum += tester.getCenter(f) * k.toDouble();
+        n += k;
+      }
+      expect(n, 5);
+      expect((sum / n.toDouble() - at).distance, lessThan(1.5), reason: 'passo $i: o zoom andou para longe do cursor');
+      if (found.length > 1) split = [for (final f in found) _bubbleText(tester, f)]..sort();
+    }
+    expect(split, ['2', '3'], reason: 'Rio 3 e São Paulo 2');
+    expect(state.world, greaterThan(area.width * 2), reason: 'a divisão só vem ao aproximar');
+    await tester.sendEventToBinding(wheel.removePointer());
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+}
+
+/// Os pontos da demonstração "Viagens (mapa)" (roteiro d), postos direto no
+/// catálogo: o teste não depende do ExifTool.
+const _demoPlaces = {
+  'rio1.jpg': (-22.9519, -43.2105),
+  'rio2.jpg': (-22.9522, -43.2110),
+  'rio3.jpg': (-22.9711, -43.1822),
+  'sp1.jpg': (-23.5614, -46.6559),
+  'sp2.jpg': (-23.5630, -46.6543),
+  'lisboa1.jpg': (38.6916, -9.2160),
+  'lisboa2.jpg': (38.7139, -9.1334),
+  'toquio.jpg': (35.6586, 139.7454),
+  'fiji_leste.jpg': (-16.78, 179.33),
+  'fiji_oeste.jpg': (-16.98, -179.88),
+};
+
+Future<(FotoAtlasCore, Map<String, int>)> _openWithPlaces(
+  WidgetTester tester,
+  Map<String, (double, double)> places,
+) async {
+  final temp = (await tester.runAsync(() => Directory.systemTemp.createTemp('fotoatlas_app_test_')))!;
+  FotoAtlasCore? opened;
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+    await tester.runAsync(() async {
+      await opened?.close();
+      await deleteTestDir(temp);
+    });
+  });
+  final ids = <String, int>{};
+  await tester.runAsync(() async {
+    final vol = Directory(p.join(temp.path, 'vol'))..createSync();
+    var n = 0;
+    for (final name in places.keys) {
+      File(p.join(vol.path, 'Fotos', name))
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(jpegWithExif(ExifSpec(uniqueId: 'mapa-${++n}', color: n)))
+        ..setLastModifiedSync(DateTime.utc(2024, 5, n, 12));
+    }
+    final fake = _Volume(vol.path);
+    final core = opened = await FotoAtlasCore.open(
+      paths: CorePaths(dataDir: p.join(temp.path, 'home'), localDir: p.join(temp.path, 'local')),
+      volumes: fake,
+      pathResolver: fake,
+      useHelper: false,
+      tools: ExternalTools.none,
+    );
+    final id = (await core.sources.addPath(p.join(vol.path, 'Fotos'), name: 'Fotos')).sourceId;
+    await core.scans.wait(await core.scans.start(id));
+    await core.hashes.start();
+    await core.hashes.waitIdle();
+    await core.metadata.start();
+    await core.settleDates();
+    final db = core.catalog.db;
+    for (final MapEntry(key: name, value: (lat, lon)) in places.entries) {
+      // Nomes fixos do teste: dá para pôr direto no SQL.
+      ids[name] = (await db.customSelect("SELECT content_id FROM file_instances WHERE name = '$name'").getSingle())
+          .read<int>('content_id');
+      await db.customStatement('UPDATE media_metadata SET lat = ?, lon = ? WHERE content_id = ?', [
+        lat,
+        lon,
+        ids[name],
+      ]);
+    }
+  });
+  return (opened!, ids);
+}
+
+final _bubbles = find.byWidgetPredicate(
+  (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('map-cluster-'),
+);
+
+/// Número escrito na bolha (vazio quando é um item só).
+String _bubbleText(WidgetTester tester, Finder bubble) =>
+    tester.widget<Text>(find.descendant(of: bubble, matching: find.byType(Text))).data!;
+
+void _expectNoOverlap(WidgetTester tester, String when) {
+  final rects = [for (final e in _bubbles.evaluate()) tester.getRect(find.byWidget(e.widget))];
+  for (var i = 0; i < rects.length; i++) {
+    for (var j = i + 1; j < rects.length; j++) {
+      final a = rects[i], b = rects[j];
+      final dist = (a.center - b.center).distance;
+      expect(dist, greaterThanOrEqualTo(a.width / 2 + b.width / 2 - 0.01), reason: '$when: bolhas sobrepostas');
+    }
+  }
 }
