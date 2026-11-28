@@ -30,6 +30,32 @@ void main() {
     ]) {
       expect(searchAnswers(q).first.id, id, reason: q);
     }
+    // Perguntas comuns: a resposta mais específica vem em 1º lugar (a palavra
+    // rara pesa mais que "fotos" ou "apagar", que aparecem em quase todas).
+    for (final (q, id) in [
+      ('como apago fotos repetidas?', 'repetidos'),
+      ('como excluir fotos duplicadas?', 'repetidos'),
+      ('apagar as fotos iguais', 'repetidos'),
+      ('tenho a mesma foto duas vezes no HD', 'repetidos'),
+      ('vai apagar minhas fotos?', 'apaga'),
+      ('o FotoAtlas exclui alguma coisa sozinho?', 'apaga'),
+      ('o celular não aparece', 'celular-nao-aparece'),
+      ('como passar as fotos do celular para o HD?', 'backup'),
+      ('quais fotos estão sem backup?', 'sem-backup'),
+      ('como acho fotos parecidas?', 'parecidas'),
+      ('o que é mesma cena?', 'parecidas'),
+      ('a data da foto está errada', 'datas'),
+      ('como organizar as pastas do HD por ano?', 'organizar'),
+      ('posso fechar o programa durante a cópia?', 'pausar'),
+      ('diminui a qualidade das fotos?', 'qualidade'),
+      ('o HD tem tudo o que está no outro?', 'comparar'),
+      ('o que é o catálogo?', 'catalogo'),
+      ('como adicionar um pendrive?', 'adicionar'),
+      ('trazer as fotos do Google', 'google'),
+      ('arquivo possivelmente corrompido', 'corrompido'),
+    ]) {
+      expect(searchAnswers(q).first.id, id, reason: q);
+    }
     expect(searchAnswers('   '), isEmpty);
     expect(searchAnswers('xyzw qwerty'), isEmpty);
     expect(normalizeAsk('Cópia CONFERIDA, ação'), 'copia conferida, acao');

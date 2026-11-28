@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,6 +60,9 @@ const askAnswers = [
       'pictures',
       'mais de uma origem',
       'guardar no hd',
+      'pendrive',
+      'cartao',
+      'hd externo',
     ],
     AskAction.backup,
   ),
@@ -125,15 +130,47 @@ const askAnswers = [
     'Como liberar espaço com fotos repetidas?',
     'Em Limpar repetidos aparecem os arquivos com o mesmo conteúdo guardados mais de uma vez no mesmo dispositivo. Você '
         'escolhe qual cópia fica, vê a prévia e confirma; as outras vão para a Lixeira do Windows.',
-    ['repetidas', 'repetidos', 'duplicadas', 'duplicatas', 'espaço', 'liberar', 'limpar', 'iguais'],
+    [
+      'repetidas',
+      'repetidos',
+      'duplicadas',
+      'duplicatas',
+      'espaço',
+      'liberar',
+      'limpar',
+      'iguais',
+      'apagar',
+      'excluir',
+      'apagar repetidas',
+      'excluir repetidas',
+      'apagar duplicadas',
+      'apagar iguais',
+      'mesma foto duas vezes',
+    ],
     AskAction.dedupe,
   ),
   AskAnswer(
     'parecidas',
     'E fotos parecidas, mas não iguais?',
-    'Em Parecidas o FotoAtlas sugere fotos que parecem a mesma (outro tamanho, mais clara, em sequência). São só '
-        'sugestões: nada é apagado nem alterado.',
-    ['parecidas', 'semelhantes', 'whatsapp', 'redimensionada', 'rajada', 'quase iguais'],
+    'Em Parecidas o FotoAtlas sugere fotos que parecem a mesma. Em "Mostrar", escolha "Mesma foto (cópias)" (a mesma '
+        'imagem em outro tamanho, recortada ou reenviada, ex.: pelo WhatsApp), "Mesma cena" (também fotos em sequência, '
+        'quase iguais, para escolher a melhor) ou "Todas, até as duvidosas" (inclui as que o app não tem certeza). '
+        'Em "Comparar lado a lado", o selo "Maior qualidade" mostra a de maior resolução. São só sugestões: nada é '
+        'apagado nem alterado.',
+    [
+      'parecidas',
+      'semelhantes',
+      'whatsapp',
+      'redimensionada',
+      'rajada',
+      'quase iguais',
+      'mesma cena',
+      'mesma foto',
+      'sequencia',
+      'melhor foto',
+      'duvidosas',
+      'maior qualidade',
+    ],
     AskAction.similar,
   ),
   AskAnswer(
@@ -288,28 +325,66 @@ List<String> _words(String s) =>
 List<AskAnswer> searchAnswers(String query, {int limit = 3}) {
   final words = _words(query);
   if (words.isEmpty) return const [];
-  final scored = <(AskAnswer, int)>[];
-  for (final a in askAnswers) {
-    final question = _words(a.question).toSet();
-    final keys = a.keywords.map(normalizeAsk).toList();
-    final body = _words(a.answer).toSet();
-    var score = 0;
-    for (final w in words) {
-      final stem = w.length > 4 ? w.substring(0, w.length - 1) : w;
-      if (question.any((q) => q.startsWith(stem))) score += 3;
-      if (keys.any((k) => k.split(' ').any((p) => p.startsWith(stem)))) score += 3;
-      if (body.any((b) => b.startsWith(stem))) score += 1;
+  final q = normalizeAsk(query);
+  // Pontos de cada palavra em cada resposta: pergunta e palavras-chave valem
+  // mais que o texto da resposta.
+  final points = <List<int>>[];
+  for (final a in _indexed) {
+    points.add([
+      for (final w in words)
+        (a.question.any((x) => x.startsWith(_stem(w))) ? 3 : 0) +
+            (a.keys.any((x) => x.startsWith(_stem(w))) ? 3 : 0) +
+            (a.keyParts.any((x) => x.startsWith(_stem(w))) ? 1 : 0) +
+            (a.body.any((x) => x.startsWith(_stem(w))) ? 1 : 0),
+    ]);
+  }
+  // Palavra que aparece em quase todas as respostas ("fotos", "apaga") pesa
+  // pouco; a mais rara diz do que a pessoa fala ("repetidas" → Limpar repetidos).
+  final weight = [
+    for (var i = 0; i < words.length; i++)
+      math.log(1 + askAnswers.length / math.max(1, points.where((p) => p[i] > 0).length)),
+  ];
+  final scored = <(int, double)>[];
+  for (var j = 0; j < askAnswers.length; j++) {
+    var score = 0.0;
+    for (var i = 0; i < words.length; i++) {
+      score += points[j][i] * weight[i];
     }
     // Frase inteira de uma palavra-chave ("sem backup", "google fotos").
-    final q = normalizeAsk(query);
-    for (final k in keys) {
-      if (k.contains(' ') && q.contains(k)) score += 4;
+    for (final k in _indexed[j].phrases) {
+      if (q.contains(k)) score += 4;
     }
-    if (score > 0) scored.add((a, score));
+    if (score > 0) scored.add((j, score));
   }
-  scored.sort((x, y) => y.$2.compareTo(x.$2));
-  return [for (final (a, _) in scored.take(limit)) a];
+  // Empate: a ordem da base (as mais comuns primeiro).
+  scored.sort((x, y) => x.$2 != y.$2 ? y.$2.compareTo(x.$2) : x.$1.compareTo(y.$1));
+  return [for (final (j, _) in scored.take(limit)) askAnswers[j]];
 }
+
+String _stem(String w) => w.length > 4 ? w.substring(0, w.length - 1) : w;
+
+/// Palavras de cada resposta, separadas uma vez só.
+final _indexed = [
+  for (final a in askAnswers)
+    (
+      question: _words(a.question).toSet(),
+      // Palavra-chave sozinha vale como a pergunta; a palavra solta de uma
+      // frase ("quase iguais") vale pouco: a frase inteira conta à parte.
+      keys: {
+        for (final k in a.keywords.map(normalizeAsk))
+          if (!k.contains(' ')) k,
+      },
+      keyParts: {
+        for (final k in a.keywords.map(normalizeAsk))
+          if (k.contains(' ')) ...k.split(' '),
+      },
+      body: _words(a.answer).toSet(),
+      phrases: [
+        for (final k in a.keywords.map(normalizeAsk))
+          if (k.contains(' ')) k,
+      ],
+    ),
+];
 
 /// Leva à tela ou ação de [action] (fechando a ajuda antes).
 void runAskAction(BuildContext context, WidgetRef ref, AskAction action) {
