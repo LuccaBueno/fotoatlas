@@ -16,7 +16,10 @@ Widget _app(FakeBackend backend) => ProviderScope(
 void main() {
   test('as perguntas de exemplo têm a resposta certa em primeiro lugar', () {
     for (final (q, id) in [
-      ('como faço backup do celular?', 'backup-celular'),
+      ('como faço backup do celular?', 'backup'),
+      ('como faço backup de uma pasta do PC?', 'backup'),
+      ('backup do pendrive para o HD', 'backup'),
+      ('posso usar uma pasta que está no mesmo HD?', 'backup-mesmo-hd'),
       ('o app apaga alguma coisa?', 'apaga'),
       ('o que é cópia conferida?', 'copia-conferida'),
       ('por que meu resultado está incompleto?', 'incompleto'),
@@ -72,7 +75,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ask-go-apaga')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('promises')), findsOneWidget);
-    expect(find.text('Nunca apaga nada sozinho, e nunca apaga nada do celular.'), findsOneWidget);
+    expect(
+      find.text(
+        'Nunca apaga nada sozinho, e nunca apaga nada de onde as fotos vêm (celular, pasta, HD, pendrive ou cartão).',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Fechar'));
     await tester.pumpAndSettle();
 
@@ -87,9 +95,9 @@ void main() {
 
     // "Como faço backup do celular?" → o assistente.
     await ask('como faço backup do celular?');
-    await tester.tap(find.byKey(const ValueKey('ask-go-backup-celular')));
+    await tester.tap(find.byKey(const ValueKey('ask-go-backup')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('phone-backup')), findsOneWidget);
-    expect(find.text('Passo 1 de 6: Escolher o celular e o HD'), findsOneWidget);
+    expect(find.byKey(const ValueKey('backup')), findsOneWidget);
+    expect(find.text('Passo 1 de 6: Escolher as origens e o HD'), findsOneWidget);
   });
 }

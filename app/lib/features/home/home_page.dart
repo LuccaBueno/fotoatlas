@@ -10,8 +10,8 @@ import '../../l10n/strings.dart';
 import '../../widgets/backup_state.dart';
 import '../../widgets/connection_badge.dart';
 import '../../widgets/count_link.dart';
-import '../backup/phone_backup_store.dart';
-import '../backup/phone_backup_wizard.dart';
+import '../backup/backup_store.dart';
+import '../backup/backup_wizard.dart';
 import '../integrity/integrity_ui.dart';
 
 /// Início: as respostas às perguntas "o que eu tenho e onde está?" e "o que já
@@ -35,7 +35,7 @@ class HomePage extends ConsumerWidget {
                 children: [
                   _Overview(sources: list),
                   const SizedBox(height: 16),
-                  const PhoneBackupCard(),
+                  const BackupCard(),
                   const SizedBox(height: 16),
                   ..._alerts(context, list, progress),
                   _IntegrityAlerts(sources: list),
@@ -320,10 +320,10 @@ class _Welcome extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                key: const ValueKey('home-phone-backup'),
-                onPressed: () => showPhoneBackupWizard(context),
+                key: const ValueKey('home-backup'),
+                onPressed: () => showBackupWizard(context),
                 icon: const Icon(Icons.backup_outlined),
-                label: const Text('Fazer backup do celular'),
+                label: const Text('Fazer backup para um HD'),
               ),
             ],
           ),
@@ -402,39 +402,40 @@ class _IntegrityAlerts extends ConsumerWidget {
   }
 }
 
-/// Destaque do Início: "Fazer backup do celular" (ou continuar o que ficou
-/// pela metade).
-class PhoneBackupCard extends ConsumerWidget {
-  const PhoneBackupCard({super.key});
+/// Destaque do Início: "Fazer backup para um HD" (ou continuar o que ficou
+/// pela metade). Vale para qualquer origem: celular, pasta do PC, outro HD,
+/// pendrive ou cartão.
+class BackupCard extends ConsumerWidget {
+  const BackupCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final session = ref.watch(phoneBackupSessionProvider).value;
+    final session = ref.watch(backupSessionProvider).value;
     return Card(
       color: theme.colorScheme.primaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Row(
           children: [
-            Icon(Icons.phone_android, size: 40, color: theme.colorScheme.onPrimaryContainer),
+            Icon(Icons.backup_outlined, size: 40, color: theme.colorScheme.onPrimaryContainer),
             const SizedBox(width: 16),
             Expanded(
               child: Text(
                 session == null
-                    ? 'Copie para um HD só as fotos e vídeos do celular que ainda não estão nele, passo a passo. '
-                          'Nada é apagado do celular.'
-                    : 'Há um backup do celular pela metade. Continue de onde parou.',
+                    ? 'Copie para um HD só as fotos e vídeos que ainda não estão nele — do celular, de uma pasta do '
+                          'PC, de outro HD, pendrive ou cartão —, passo a passo. Nada é apagado da origem.'
+                    : 'Há um backup pela metade. Continue de onde parou.',
                 style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onPrimaryContainer),
               ),
             ),
             const SizedBox(width: 16),
             FilledButton.icon(
-              key: const ValueKey('home-phone-backup'),
+              key: const ValueKey('home-backup'),
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18)),
-              onPressed: () => showPhoneBackupWizard(context),
+              onPressed: () => showBackupWizard(context),
               icon: const Icon(Icons.backup_outlined),
-              label: Text(session == null ? 'Fazer backup do celular' : 'Continuar o backup do celular'),
+              label: Text(session == null ? 'Fazer backup para um HD' : 'Continuar o backup'),
             ),
           ],
         ),

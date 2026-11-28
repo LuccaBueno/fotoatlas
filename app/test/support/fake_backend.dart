@@ -18,6 +18,9 @@ class FakeBackend implements AppBackend {
   Map<String, FolderStats> stats = const {};
   List<(DeviceInfo, String?)> fakeDevices = const [];
 
+  /// Id da fonte que `addPath` devolve para cada caminho (padrão `novo`).
+  Map<String, String> addPathIds = const {};
+
   void emitSources(List<SourceView> list) {
     _sources = List.of(list);
     _sourcesController.add(_sources);
@@ -43,7 +46,7 @@ class FakeBackend implements AppBackend {
   @override
   Future<AddSourceResult> addPath(String path, {String? name}) async {
     calls.add('add:$path');
-    return const AddSourceResult('novo', []);
+    return AddSourceResult(addPathIds[path] ?? 'novo', const []);
   }
 
   @override
@@ -186,6 +189,10 @@ class FakeBackend implements AppBackend {
 
   // Cópia segura.
   List<int> missingIds = const [];
+
+  /// O que falta por lado A (`entries` unidas por `+`), no lugar de [missingIds].
+  Map<String, List<int>> missingIdsByScope = const {};
+  int _copies = 0;
   CopyPreview Function(CopyRequest request)? onPreview;
   CopyRequest? lastRequest;
   List<OperationView> operations = [];
@@ -200,7 +207,8 @@ class FakeBackend implements AppBackend {
   }
 
   @override
-  Future<List<int>> compareMissingContentIds(Scope a, Scope b) async => missingIds;
+  Future<List<int>> compareMissingContentIds(Scope a, Scope b) async =>
+      missingIdsByScope[a.entries.join('+')] ?? missingIds;
 
   @override
   Future<CopyPreview> previewCopy(CopyRequest request) async {
@@ -212,7 +220,7 @@ class FakeBackend implements AppBackend {
   @override
   Future<String> startCopy(CopyPreview preview) async {
     calls.add('start-copy:${preview.items.length}');
-    return 'op1';
+    return 'op${++_copies}';
   }
 
   @override

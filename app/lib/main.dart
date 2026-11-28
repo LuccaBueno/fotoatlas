@@ -13,7 +13,7 @@ import 'app/library_backend.dart';
 import 'app/providers.dart';
 import 'app/shell.dart';
 import 'app/dedupe_backend.dart';
-import 'features/backup/phone_backup_store.dart';
+import 'features/backup/backup_store.dart';
 import 'app/similar_backend.dart';
 import 'app/takeout_backend.dart';
 import 'app/theme.dart';
@@ -205,7 +205,7 @@ class FotoAtlasAppState extends State<FotoAtlasApp> {
             libraryBackendProvider.overrideWithValue(CoreLibraryBackend(core)),
             similarBackendProvider.overrideWithValue(CoreSimilarBackend(core)),
             dedupeBackendProvider.overrideWithValue(CoreDedupeBackend(core)),
-            phoneBackupStoreProvider.overrideWithValue(CatalogPhoneBackupStore(SettingsStore(core.catalog.db))),
+            backupStoreProvider.overrideWithValue(CatalogBackupStore(SettingsStore(core.catalog.db))),
             takeoutBackendProvider.overrideWithValue(CoreTakeoutBackend(core)),
             updateInstallerLauncherProvider.overrideWithValue(installUpdateAndExit),
           ],

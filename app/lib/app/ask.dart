@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../features/backup/phone_backup_wizard.dart';
+import '../features/backup/backup_wizard.dart';
 import 'providers.dart';
 import 'shell.dart';
 
 /// Para onde a resposta leva.
 enum AskAction {
-  phoneBackup('Fazer backup do celular'),
+  backup('Fazer backup para um HD'),
   home('Abrir o Início'),
   library('Abrir a Biblioteca'),
   devices('Abrir Dispositivos'),
@@ -36,20 +36,45 @@ class AskAnswer {
 
 const askAnswers = [
   AskAnswer(
-    'backup-celular',
-    'Como faço backup do celular?',
-    'No Início, clique em "Fazer backup do celular". O assistente pede o celular e o HD, conhece o HD inteiro, lê o '
-        'celular, compara pelo conteúdo e copia só o que ainda não está no HD, conferindo cada cópia. Dá para pausar e '
-        'continuar depois. Nada é apagado do celular.',
-    ['backup', 'celular', 'copiar', 'telefone', 'iphone', 'android', 'salvar', 'passar', 'fotos do celular'],
-    AskAction.phoneBackup,
+    'backup',
+    'Como faço backup para um HD (do celular, de uma pasta do PC, de outro HD…)?',
+    'No Início, clique em "Fazer backup para um HD". Escolha uma ou mais origens — celular, pasta do PC (ex.: '
+        'Imagens), outro HD, pendrive ou cartão — e o HD de destino. O assistente conhece o HD inteiro, lê as origens, '
+        'compara pelo conteúdo e copia só o que ainda não está no HD, conferindo cada cópia. Dá para pausar e '
+        'continuar depois. Nada é apagado da origem.',
+    [
+      'backup',
+      'celular',
+      'copiar',
+      'telefone',
+      'iphone',
+      'android',
+      'salvar',
+      'passar',
+      'fotos do celular',
+      'pasta do pc',
+      'computador',
+      'imagens',
+      'pictures',
+      'mais de uma origem',
+      'guardar no hd',
+    ],
+    AskAction.backup,
+  ),
+  AskAnswer(
+    'backup-mesmo-hd',
+    'Posso fazer backup de uma pasta que já está no HD de destino?',
+    'Não: a origem nunca pode ser o mesmo lugar do destino. Uma cópia no mesmo HD não protege as fotos se o HD falhar. '
+        'Se a pasta escolhida estiver dentro do HD de destino, o assistente avisa e pede outra origem ou outro HD.',
+    ['mesmo hd', 'mesmo disco', 'dentro do hd', 'origem e destino', 'mesmo lugar'],
+    AskAction.backup,
   ),
   AskAnswer(
     'apaga',
     'O app apaga alguma coisa?',
     'Não sozinho. Escanear, comparar e conferir só leem. Copiar nunca sobrescreve nada. A única remoção é "Limpar '
         'repetidos", que só manda cópias repetidas para a Lixeira do Windows depois de você ver a lista e confirmar — e '
-        'sempre fica uma cópia. Nada é apagado do celular, e apagar o catálogo não apaga nenhuma foto.',
+        'sempre fica uma cópia. Num backup, nada é apagado da origem, e apagar o catálogo não apaga nenhuma foto.',
     ['apagar', 'excluir', 'deletar', 'remover', 'perder', 'seguro', 'lixeira', 'some', 'sumir'],
     AskAction.promises,
   ),
@@ -294,9 +319,9 @@ void runAskAction(BuildContext context, WidgetRef ref, AskAction action) {
   final nav = ref.read(navigationIndexProvider.notifier);
   navigator.pop();
   switch (action) {
-    case AskAction.phoneBackup:
+    case AskAction.backup:
       nav.select(0);
-      showPhoneBackupWizard(host);
+      showBackupWizard(host);
     case AskAction.promises:
       showPromises(host);
     case AskAction.home:
@@ -343,7 +368,7 @@ class _AskPanelState extends ConsumerState<AskPanel> {
           autofocus: true,
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search),
-            hintText: 'Ex.: como faço backup do celular?',
+            hintText: 'Ex.: como faço backup para um HD?',
             helperText: 'As respostas vêm do próprio app, sem internet.',
             border: OutlineInputBorder(),
           ),
@@ -401,7 +426,7 @@ const promisesDoes = [
 ];
 
 const promisesNever = [
-  'Nunca apaga nada sozinho, e nunca apaga nada do celular.',
+  'Nunca apaga nada sozinho, e nunca apaga nada de onde as fotos vêm (celular, pasta, HD, pendrive ou cartão).',
   'Nunca sobrescreve um arquivo que já existe.',
   'Nunca move arquivos de um dispositivo para outro: copiar é copiar, o original fica.',
   'Nunca muda a qualidade de uma foto (não recomprime nem redimensiona).',
