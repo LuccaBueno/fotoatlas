@@ -105,6 +105,11 @@ void main() {
       contents.add(base64Encode(f.readAsBytesSync()));
     }
     expect(contents, hasLength(11));
+    // Nenhuma com a data de hoje: a tela preta aparecia na Biblioteca com a hora
+    // em que a demonstração foi gerada ("hora incerta").
+    for (final f in files) {
+      expect(f.lastModifiedSync().year, 2024, reason: p.relative(f.path, from: a));
+    }
     expect(() => generateSimilarDemo(a), throwsStateError);
   });
 

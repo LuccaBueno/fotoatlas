@@ -477,7 +477,8 @@ void generateIntegrityDemo(String outDir) {
 /// Demonstração das fotos parecidas (Fase 9): uma pasta com cenas sintéticas
 /// e variações delas — a mesma foto menor, recomprimida e mais clara
 /// ("quase idênticas"/"muito parecidas"), uma rajada e uma cortada, fotos
-/// sozinhas e uma tela preta (lisa, nunca sugerida). Nada vem de fotos reais.
+/// sozinhas e uma tela preta (lisa, nunca sugerida; em Viagem, 12/07/2024). Nada
+/// vem de fotos reais. Todas têm data fixa no EXIF e no arquivo.
 void generateSimilarDemo(String outDir) {
   assertAllowedOutput(outDir);
   final dir = Directory(outDir);
@@ -510,7 +511,17 @@ void generateSimilarDemo(String outDir) {
       ..setLastModifiedSync(at);
     n++;
   }
-  File(p.join(outDir, 'Viagem', 'tela_preta.jpg')).writeAsBytesSync(flatJpeg(3, 3, 3));
+  // Foto tirada sem querer (lente tapada), com data como as outras: sem data,
+  // ela aparecia na Biblioteca com a hora em que a demonstração foi gerada.
+  final dark = DateTime(2024, 7, 12, 18, 5);
+  File(p.join(outDir, 'Viagem', 'tela_preta.jpg'))
+    ..writeAsBytesSync(
+      jpegWithExif(
+        ExifSpec(dateTimeOriginal: dark, make: 'Google', model: 'Pixel 7', thumbnail: false),
+        image: flatJpeg(3, 3, 3),
+      ),
+    )
+    ..setLastModifiedSync(dark);
 }
 
 /// Demonstração dos itens agrupados (Fase 9): RAW+JPEG e Live Photos.

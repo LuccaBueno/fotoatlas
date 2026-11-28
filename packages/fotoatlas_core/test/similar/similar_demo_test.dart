@@ -28,7 +28,7 @@ void main() {
       'high: [Festa/IMG_0201.jpg, Festa/IMG_0202.jpg]',
       'high: [Viagem/IMG_0301.jpg, Viagem/IMG_0301_recorte.jpg]',
     ]);
-    // "Só quase idênticas": fica só a praia.
+    // "Mesma foto (cópias)" (só quase idênticas): fica só a praia.
     expect(await describe(SimilarLevel.nearIdentical), hasLength(1));
     expect(await env.count('SELECT COUNT(*) FROM visual_hashes WHERE flat = 1'), 1, reason: 'tela preta');
     expect(await env.count('SELECT COUNT(*) FROM visual_hashes'), 11);
