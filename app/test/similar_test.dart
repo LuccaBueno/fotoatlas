@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fotoatlas/features/similar/similar_page.dart';
 import 'package:fotoatlas/main.dart';
 import 'package:fotoatlas_core/fotoatlas_core.dart';
 import 'package:fotoatlas_fixtures/fotoatlas_fixtures.dart';
@@ -88,7 +89,7 @@ void main() {
     await tester.tap(find.text('Parecidas').first);
     await _until(tester, () => find.text('1 grupo sugerido').evaluate().isNotEmpty);
     expect(find.text('1 grupo sugerido'), findsOneWidget);
-    expect(find.text('Quase idênticas'), findsWidgets);
+    expect(find.text('Mesma foto'), findsWidgets);
     expect(find.text('2 fotos'), findsOneWidget);
     expect(find.textContaining('3 de 3 fotos analisadas'), findsOneWidget);
 
@@ -142,5 +143,146 @@ void main() {
     // Desmonta aqui: o fechamento dos streams do catálogo agenda um timer.
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 11));
+  });
+
+  testWidgets('Parecidas: opções com nome, número e exemplo; "Maior qualidade"; Desfazer visível sobre a comparação', (
+    tester,
+  ) async {
+    final temp = (await tester.runAsync(() => Directory.systemTemp.createTemp('fotoatlas_app_test_')))!;
+    FotoAtlasCore? opened;
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 11));
+      await tester.runAsync(() async {
+        await opened?.close();
+        await deleteTestDir(temp);
+      });
+    });
+    final files = {
+      'praia.jpg': sceneJpeg(1),
+      'praia_whatsapp.jpg': sceneJpeg(1, SceneVariant.half),
+      'praia_ruim.jpg': sceneJpeg(1, SceneVariant.lowQuality),
+      'outra.jpg': sceneJpeg(2),
+    };
+    late FotoAtlasCore core;
+    late Directory fotos;
+    final ids = <String, int>{};
+    await tester.runAsync(() async {
+      final vol = Directory(p.join(temp.path, 'vol'))..createSync();
+      fotos = Directory(p.join(vol.path, 'Fotos'))..createSync();
+      for (final MapEntry(:key, :value) in files.entries) {
+        File(p.join(fotos.path, key)).writeAsBytesSync(value);
+      }
+      final fake = _Volume(vol.path);
+      core = opened = await FotoAtlasCore.open(
+        paths: CorePaths(dataDir: p.join(temp.path, 'home'), localDir: p.join(temp.path, 'local')),
+        volumes: fake,
+        pathResolver: fake,
+        useHelper: false,
+        tools: ExternalTools.none,
+      );
+      final id = (await core.sources.addPath(fotos.path, name: 'Fotos')).sourceId;
+      await core.scans.wait(await core.scans.start(id));
+      await core.hashes.start();
+      await core.hashes.waitIdle();
+      await core.similar.start();
+      for (final name in files.keys) {
+        // Nomes fixos do teste: dá para pôr direto no SQL.
+        ids[name] =
+            (await core.catalog.db
+                    .customSelect("SELECT content_id FROM file_instances WHERE name = '$name'")
+                    .getSingle())
+                .read<int>('content_id');
+      }
+    });
+
+    tester.view
+      ..physicalSize = const Size(1600, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(FotoAtlasApp(firstRunGuide: false, openCore: () async => core));
+    await _until(tester, () => find.text('Parecidas').evaluate().isNotEmpty);
+    await tester.tap(find.text('Parecidas').first);
+    await _until(tester, () => find.text('1 grupo sugerido').evaluate().isNotEmpty);
+
+    // 13. Os botões dizem o que se encontra, com o número de grupos de cada um,
+    // e a linha de baixo explica a opção escolhida com um exemplo.
+    String text(String key) => tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+    await _until(tester, () => text('similar-level-maybe').contains('·'));
+    expect(text('similar-level-nearIdentical'), 'Mesma foto (cópias) · 1');
+    expect(text('similar-level-high'), 'Mesma cena · 1');
+    expect(text('similar-level-maybe'), 'Todas, até as duvidosas · 1');
+    expect(find.textContaining('Só quase idênticas'), findsNothing);
+    expect(text('similar-level-hint'), contains('fotos em sequência'), reason: 'padrão: Mesma cena');
+    expect(text('similar-level-hint'), contains('Ex.:'));
+    await tester.tap(find.byKey(const ValueKey('similar-level-nearIdentical')));
+    await tester.pump();
+    expect(text('similar-level-hint'), contains('WhatsApp'));
+    await tester.tap(find.byKey(const ValueKey('similar-level-maybe')));
+    await tester.pump();
+    expect(text('similar-level-hint'), contains('não tem certeza'));
+    await _until(tester, () => find.text('1 grupo sugerido').evaluate().isNotEmpty);
+    expect(find.text('Mesma foto'), findsWidgets, reason: 'selo do grupo com o nome novo');
+
+    // 7. "Maior qualidade" só na original (maior resolução; no empate, o maior arquivo).
+    await tester.tap(find.text('Comparar lado a lado'));
+    await _until(tester, () => find.text('Tirar do grupo').evaluate().length == 3);
+    expect(find.text('Maior qualidade'), findsOneWidget);
+    expect(find.byKey(ValueKey('similar-best-${ids['praia.jpg']}')), findsOneWidget);
+
+    // 6. Tirar do grupo com a comparação aberta: o aviso com Desfazer aparece
+    // dentro dela, por cima (antes ficava escondido atrás do diálogo).
+    await tester.tap(find.byKey(ValueKey('similar-remove-${ids['praia_ruim.jpg']}')));
+    await _until(tester, () => find.byKey(const ValueKey('similar-removed')).evaluate().isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    final dialog = find.byKey(const ValueKey('similar-compare'));
+    expect(dialog, findsOneWidget, reason: 'ainda há 2 fotos: a comparação continua aberta');
+    expect(find.descendant(of: dialog, matching: find.byKey(const ValueKey('similar-removed'))), findsOneWidget);
+    final undo = find.descendant(of: find.byKey(const ValueKey('similar-removed')), matching: find.text('Desfazer'));
+    expect(undo.hitTestable(), findsOneWidget, reason: 'dá para clicar em Desfazer');
+    await tester.tap(undo);
+    await _until(tester, () => find.byKey(const ValueKey('similar-removed')).evaluate().isEmpty);
+    expect(await tester.runAsync(() async => (await core.similar.overview()).dismissedPairs), 0);
+
+    // "Não são parecidas" na comparação: ela fecha e o aviso aparece na tela, clicável.
+    await tester.tap(find.byKey(const ValueKey('similar-compare-dismiss')));
+    await _until(tester, () => dialog.evaluate().isEmpty);
+    await _until(tester, () => find.byKey(const ValueKey('similar-dismissed')).evaluate().isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      find
+          .descendant(of: find.byKey(const ValueKey('similar-dismissed')), matching: find.text('Desfazer'))
+          .hitTestable(),
+      findsOneWidget,
+    );
+
+    // Nenhuma foto foi alterada nem criada na pasta.
+    await tester.runAsync(() async {
+      expect(fotos.listSync(), hasLength(4));
+      for (final MapEntry(:key, :value) in files.entries) {
+        expect(File(p.join(fotos.path, key)).readAsBytesSync(), value, reason: '$key intacta');
+      }
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 11));
+  });
+
+  test('"Maior qualidade": maior resolução, no empate o maior arquivo; nada quando empatam ou faltam dados', () {
+    LibraryItem item(int id, int? w, int? h, int bytes) => LibraryItem(
+      contentId: id,
+      name: 'f$id.jpg',
+      ext: 'jpg',
+      mediaType: 'photo',
+      sizeBytes: bytes,
+      copies: 1,
+      backup: BackupState.single,
+      width: w,
+      height: h,
+    );
+    expect(bestQualityId({1: item(1, 480, 360, 100), 2: item(2, 240, 180, 900)}), 1, reason: 'resolução primeiro');
+    expect(bestQualityId({1: item(1, 480, 360, 100), 2: item(2, 480, 360, 900)}), 2, reason: 'empate: maior arquivo');
+    expect(bestQualityId({1: item(1, 480, 360, 100), 2: item(2, 480, 360, 100)}), isNull, reason: 'iguais');
+    expect(bestQualityId({1: item(1, 480, 360, 100), 2: null}), isNull, reason: 'faltam os dados de uma');
+    expect(bestQualityId({1: item(1, 480, 360, 100)}), isNull, reason: 'uma foto só');
   });
 }

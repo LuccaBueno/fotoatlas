@@ -75,11 +75,18 @@ class FilterBar extends ConsumerWidget {
           'Ano',
           f.of(FilterKind.years) != null,
           values(FilterKind.years, (v) => '$v'),
-          () => _pickMany<int>(context, c, f, FilterKind.years, 'Anos', [
-            for (final e
-                in (facets?.years.entries.toList() ?? <MapEntry<int, int>>[])..sort((a, b) => b.key.compareTo(a.key)))
-              (e.key, '${e.key}', e.value),
-          ]),
+          () => _pickMany<int>(
+            context,
+            c,
+            f,
+            FilterKind.years,
+            'Anos',
+            (_) => [
+              for (final e
+                  in (facets?.years.entries.toList() ?? <MapEntry<int, int>>[])..sort((a, b) => b.key.compareTo(a.key)))
+                (e.key, '${e.key}', _items(e.value)),
+            ],
+          ),
           clear: FilterKind.years,
         ),
         chip(
@@ -87,9 +94,7 @@ class FilterBar extends ConsumerWidget {
           'Dispositivo',
           f.of(FilterKind.sources) != null,
           values(FilterKind.sources, (v) => sources[v]?.name ?? '?', max: 1),
-          () => _pickMany<String>(context, c, f, FilterKind.sources, 'Dispositivos', [
-            for (final s in sources.values) (s.id, s.name, facets?.sources[s.id] ?? 0),
-          ]),
+          () => _pickMany<String>(context, c, f, FilterKind.sources, 'Dispositivos', _sourceOptions),
           clear: FilterKind.sources,
         ),
         chip(
@@ -97,12 +102,19 @@ class FilterBar extends ConsumerWidget {
           'Câmera',
           f.of(FilterKind.cameras) != null,
           values(FilterKind.cameras, (v) => cameraLabel('$v'), max: 1),
-          () => _pickMany<String>(context, c, f, FilterKind.cameras, 'Câmeras e celulares (pelos dados das fotos)', [
-            for (final e
-                in (facets?.cameras.entries.toList() ?? <MapEntry<String, int>>[])
-                  ..sort((a, b) => b.value.compareTo(a.value)))
-              (e.key, cameraLabel(e.key), e.value),
-          ]),
+          () => _pickMany<String>(
+            context,
+            c,
+            f,
+            FilterKind.cameras,
+            'Câmeras e celulares (pelos dados das fotos)',
+            (_) => [
+              for (final e
+                  in (facets?.cameras.entries.toList() ?? <MapEntry<String, int>>[])
+                    ..sort((a, b) => b.value.compareTo(a.value)))
+                (e.key, cameraLabel(e.key), _items(e.value)),
+            ],
+          ),
           clear: FilterKind.cameras,
         ),
         chip(
@@ -110,9 +122,7 @@ class FilterBar extends ConsumerWidget {
           'Tipo',
           f.of(FilterKind.types) != null,
           values(FilterKind.types, (v) => mediaTypeLabel('$v')),
-          () => _pickMany<String>(context, c, f, FilterKind.types, 'Tipos', [
-            for (final t in const ['photo', 'raw', 'video']) (t, mediaTypeLabel(t), facets?.types[t] ?? 0),
-          ]),
+          () => _pickMany<String>(context, c, f, FilterKind.types, 'Tipos', _typeOptions),
           clear: FilterKind.types,
         ),
         chip(
@@ -120,10 +130,17 @@ class FilterBar extends ConsumerWidget {
           'Situação de backup',
           f.of(FilterKind.backup) != null,
           values(FilterKind.backup, (v) => backupStateLabel(BackupState.values.byName('$v')), max: 1),
-          () => _pickMany<String>(context, c, f, FilterKind.backup, 'Situação de backup', [
-            for (final s in const [BackupState.single, BackupState.verified, BackupState.independent])
-              (s.name, backupStateLabel(s), null),
-          ]),
+          () => _pickMany<String>(
+            context,
+            c,
+            f,
+            FilterKind.backup,
+            'Situação de backup',
+            (_) => [
+              for (final s in const [BackupState.single, BackupState.verified, BackupState.independent])
+                (s.name, backupStateLabel(s), null),
+            ],
+          ),
           clear: FilterKind.backup,
         ),
         chip(
@@ -138,9 +155,15 @@ class FilterBar extends ConsumerWidget {
           'Momento',
           f.of(FilterKind.moments) != null,
           values(FilterKind.moments, (v) => momentName[v] ?? 'momento', max: 1),
-          () => _pickMany<int>(context, c, f, FilterKind.moments, 'Momentos', [
-            for (final m in moments.reversed) (m.id, momentTitle(m), m.itemCount),
-          ], searchable: true),
+          () => _pickMany<int>(
+            context,
+            c,
+            f,
+            FilterKind.moments,
+            'Momentos',
+            (_) => [for (final m in moments.reversed) (m.id, momentTitle(m), _items(m.itemCount))],
+            searchable: true,
+          ),
           clear: FilterKind.moments,
         ),
         chip(
@@ -221,7 +244,7 @@ class FilterBar extends ConsumerWidget {
     LibraryFilter filter,
     FilterKind kind,
     String title,
-    List<(T, String, int?)> options, {
+    List<(T, String, String?)> Function(WidgetRef ref) options, {
     bool searchable = false,
   }) async {
     final current = filter.of(kind);
@@ -244,7 +267,7 @@ class FilterBar extends ConsumerWidget {
 String _hm(int minutes) => '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
 
 /// Escolha de vários valores, com "NÃO" (excluir os marcados).
-class _PickManyDialog<T extends Object> extends StatefulWidget {
+class _PickManyDialog<T extends Object> extends ConsumerStatefulWidget {
   const _PickManyDialog({
     required this.title,
     required this.options,
@@ -253,23 +276,27 @@ class _PickManyDialog<T extends Object> extends StatefulWidget {
     this.searchable = false,
   });
   final String title;
-  final List<(T, String, int?)> options;
+
+  /// Valor, nome e o que há nele (lidos de novo quando o catálogo muda:
+  /// um dispositivo que está sendo escaneado mostra isso, não "0").
+  final List<(T, String, String?)> Function(WidgetRef ref) options;
   final Set<T> selected;
   final bool negate;
   final bool searchable;
 
   @override
-  State<_PickManyDialog<T>> createState() => _PickManyDialogState<T>();
+  ConsumerState<_PickManyDialog<T>> createState() => _PickManyDialogState<T>();
 }
 
-class _PickManyDialogState<T extends Object> extends State<_PickManyDialog<T>> {
+class _PickManyDialogState<T extends Object> extends ConsumerState<_PickManyDialog<T>> {
   late final Set<T> _sel = {...widget.selected};
   late bool _negate = widget.negate;
   String _query = '';
 
   @override
   Widget build(BuildContext context) {
-    final shown = widget.options.where((o) => _query.isEmpty || o.$2.toLowerCase().contains(_query.toLowerCase()));
+    final options = widget.options(ref);
+    final shown = options.where((o) => _query.isEmpty || o.$2.toLowerCase().contains(_query.toLowerCase()));
     return AlertDialog(
       title: Text(widget.title),
       content: SizedBox(
@@ -282,7 +309,7 @@ class _PickManyDialogState<T extends Object> extends State<_PickManyDialog<T>> {
                 decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Procurar'),
                 onChanged: (v) => setState(() => _query = v),
               ),
-            if (widget.options.isEmpty)
+            if (options.isEmpty)
               const Expanded(child: Center(child: Text('Nada para escolher ainda.')))
             else
               Expanded(
@@ -293,7 +320,7 @@ class _PickManyDialogState<T extends Object> extends State<_PickManyDialog<T>> {
                         dense: true,
                         value: _sel.contains(o.$1),
                         title: Text(o.$2),
-                        secondary: o.$3 == null ? null : Text(plural(o.$3!, 'foto ou vídeo', 'fotos e vídeos')),
+                        secondary: o.$3 == null ? null : Text(o.$3!),
                         onChanged: (v) => setState(() => v! ? _sel.add(o.$1) : _sel.remove(o.$1)),
                       ),
                   ],
@@ -847,3 +874,23 @@ const _chipHelp = {
   'hour': 'Filtrar pela confiança na hora: confiável, provável ou incerta (ex.: a confirmar).',
   'more': 'Período de datas, tamanho, resolução, duração do vídeo, localização e erros de leitura.',
 };
+
+String? _items(int? n) => n == null ? null : plural(n, 'foto ou vídeo', 'fotos e vídeos');
+
+/// Dispositivos e o que há em cada um (ao vivo: o que está sendo escaneado
+/// diz isso em vez de "0").
+List<(String, String, String?)> _sourceOptions(WidgetRef ref) {
+  final facets = ref.watch(libraryFacetsProvider).value;
+  final scanning = ref.watch(scanProgressProvider).value ?? const <String, ScanProgress>{};
+  return [
+    for (final s in ref.watch(sourcesProvider).value ?? const <SourceView>[])
+      (s.id, s.name, sourceCountLabel(facets?.sources[s.id] ?? 0, scanning: scanning.containsKey(s.id))),
+  ];
+}
+
+List<(String, String, String?)> _typeOptions(WidgetRef ref) {
+  final facets = ref.watch(libraryFacetsProvider).value;
+  return [
+    for (final t in const ['photo', 'raw', 'video']) (t, mediaTypeLabel(t), mediaTypeCount(t, facets?.types[t] ?? 0)),
+  ];
+}

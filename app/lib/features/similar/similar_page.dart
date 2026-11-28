@@ -13,16 +13,56 @@ import '../tasks/copy_wizard.dart';
 
 /// Nome, explicação e ícone de cada nível de confiança (sempre ícone + texto).
 String similarLevelLabel(SimilarLevel level) => switch (level) {
-  SimilarLevel.nearIdentical => 'Quase idênticas',
-  SimilarLevel.high => 'Muito parecidas',
-  SimilarLevel.maybe => 'Talvez parecidas',
+  SimilarLevel.nearIdentical => 'Mesma foto',
+  SimilarLevel.high => 'Mesma cena',
+  SimilarLevel.maybe => 'Duvidosa',
 };
 
 String similarLevelHint(SimilarLevel level) => switch (level) {
-  SimilarLevel.nearIdentical => 'A mesma foto em outro tamanho ou qualidade (por exemplo, enviada por mensagem).',
-  SimilarLevel.high => 'Quase a mesma imagem: pequeno corte, edição de brilho ou fotos em sequência.',
-  SimilarLevel.maybe => 'Parecem a mesma cena, mas confira com calma: podem ser fotos diferentes.',
+  SimilarLevel.nearIdentical => 'A mesma imagem em outro tamanho, recortada ou reenviada (por exemplo, pelo WhatsApp).',
+  SimilarLevel.high => 'Fotos em sequência, quase iguais: dá para escolher a melhor.',
+  SimilarLevel.maybe => 'O FotoAtlas não tem certeza: confira com calma, podem ser fotos diferentes.',
 };
+
+/// Nome de cada opção do "Mostrar" (cada uma inclui as anteriores).
+String similarFilterLabel(SimilarLevel level) => switch (level) {
+  SimilarLevel.nearIdentical => 'Mesma foto (cópias)',
+  SimilarLevel.high => 'Mesma cena',
+  SimilarLevel.maybe => 'Todas, até as duvidosas',
+};
+
+/// O que aparece com cada opção do "Mostrar", com um exemplo.
+String similarFilterHint(SimilarLevel level) => switch (level) {
+  SimilarLevel.nearIdentical =>
+    'A mesma imagem em outro tamanho, recortada ou reenviada. '
+        'Ex.: a foto que você mandou pelo WhatsApp e a original da câmera.',
+  SimilarLevel.high =>
+    'As cópias e também fotos em sequência, quase iguais, para escolher a melhor. '
+        'Ex.: cinco fotos seguidas do mesmo pôr do sol.',
+  SimilarLevel.maybe =>
+    'Tudo acima e também as que o FotoAtlas não tem certeza: confira com calma. '
+        'Ex.: duas fotos da mesma praia tiradas de lugares diferentes.',
+};
+
+/// A foto de maior qualidade do grupo: maior resolução e, no empate, o
+/// maior arquivo. Nulo quando não há como saber ou todas são iguais nisso.
+/// Só informa: nenhuma foto é alterada.
+int? bestQualityId(Map<int, LibraryItem?> items) {
+  (int, int, int)? best;
+  var tie = false;
+  for (final MapEntry(key: id, value: item) in items.entries) {
+    if (item == null) return null;
+    final pixels = (item.width ?? 0) * (item.height ?? 0);
+    final b = best;
+    if (b == null || pixels > b.$2 || (pixels == b.$2 && item.sizeBytes > b.$3)) {
+      tie = false;
+      best = (id, pixels, item.sizeBytes);
+    } else if (pixels == b.$2 && item.sizeBytes == b.$3) {
+      tie = true;
+    }
+  }
+  return tie || items.length < 2 ? null : best?.$1;
+}
 
 IconData similarLevelIcon(SimilarLevel level) => switch (level) {
   SimilarLevel.nearIdentical => Icons.filter_none,
@@ -53,6 +93,12 @@ final similarMinLevelProvider = NotifierProvider<SimilarMinLevel, SimilarLevel>(
 final similarGroupsProvider = FutureProvider<List<SimilarGroup>>((ref) {
   ref.watch(similarChangesProvider);
   return ref.watch(similarBackendProvider).groups(ref.watch(similarMinLevelProvider));
+});
+
+/// Quantos grupos cada opção do "Mostrar" encontra.
+final similarGroupCountProvider = FutureProvider.family<int, SimilarLevel>((ref, level) async {
+  ref.watch(similarChangesProvider);
+  return (await ref.watch(similarBackendProvider).groups(level)).length;
 });
 
 final similarOverviewProvider = FutureProvider<SimilarOverview>((ref) {
@@ -213,32 +259,39 @@ class _LevelFilter extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final level = ref.watch(similarMinLevelProvider);
-    return Wrap(
-      spacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    String label(SimilarLevel l) {
+      final n = ref.watch(similarGroupCountProvider(l)).value;
+      return n == null ? similarFilterLabel(l) : '${similarFilterLabel(l)} · ${formatInt(n)}';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Mostrar:'),
-        SegmentedButton<SimilarLevel>(
-          key: const ValueKey('similar-level'),
-          segments: const [
-            ButtonSegment(
-              value: SimilarLevel.nearIdentical,
-              icon: Icon(Icons.filter_none),
-              label: Text('Só quase idênticas'),
-            ),
-            ButtonSegment(
-              value: SimilarLevel.high,
-              icon: Icon(Icons.burst_mode_outlined),
-              label: Text('Até muito parecidas'),
-            ),
-            ButtonSegment(
-              value: SimilarLevel.maybe,
-              icon: Icon(Icons.help_outline),
-              label: Text('Todas, até "talvez"'),
+        Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text('Mostrar:'),
+            SegmentedButton<SimilarLevel>(
+              key: const ValueKey('similar-level'),
+              segments: [
+                for (final l in SimilarLevel.values.reversed)
+                  ButtonSegment(
+                    value: l,
+                    icon: Icon(similarLevelIcon(l)),
+                    label: Text(label(l), key: ValueKey('similar-level-${l.name}')),
+                  ),
+              ],
+              selected: {level},
+              onSelectionChanged: (s) => ref.read(similarMinLevelProvider.notifier).select(s.single),
             ),
           ],
-          selected: {level},
-          onSelectionChanged: (s) => ref.read(similarMinLevelProvider.notifier).select(s.single),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          similarFilterHint(level),
+          key: const ValueKey('similar-level-hint'),
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     );
@@ -333,11 +386,13 @@ class _GroupCard extends ConsumerWidget {
   }
 }
 
-/// "Não são parecidas": só catálogo, com Desfazer.
-Future<void> dismissGroup(BuildContext context, WidgetRef ref, List<int> ids) async {
+/// "Não são parecidas": só catálogo, com Desfazer. [beforeNotice] roda antes
+/// do aviso (ex.: fechar a comparação, para o aviso não ficar atrás dela).
+Future<void> dismissGroup(BuildContext context, WidgetRef ref, List<int> ids, {VoidCallback? beforeNotice}) async {
   final messenger = ScaffoldMessenger.of(context);
   final backend = ref.read(similarBackendProvider);
   final pairs = await backend.dismiss(ids);
+  beforeNotice?.call();
   messenger.showSnackBar(
     SnackBar(
       key: const ValueKey('similar-dismissed'),
@@ -363,6 +418,9 @@ class SimilarCompareDialog extends ConsumerStatefulWidget {
 class _SimilarCompareDialogState extends ConsumerState<SimilarCompareDialog> {
   late List<int> _ids = [...widget.group.contentIds];
   final Set<int> _selected = {};
+
+  // Avisos dentro da comparação (o da tela fica atrás do diálogo).
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final Future<List<LibraryItemDetail?>> _details = Future.wait([
     for (final id in widget.group.contentIds) ref.read(libraryBackendProvider).detail(id),
   ]);
@@ -389,7 +447,12 @@ class _SimilarCompareDialogState extends ConsumerState<SimilarCompareDialog> {
       _ids = others;
       _selected.remove(id);
     });
-    ScaffoldMessenger.of(context).showSnackBar(
+    final closing = _ids.length < 2;
+    // Com a comparação aberta, o aviso aparece dentro dela (o da tela ficaria
+    // escondido atrás do diálogo); quando ela fecha, vai para a tela.
+    final messenger = closing ? ScaffoldMessenger.of(context) : _messenger.currentState!;
+    if (closing) Navigator.pop(context);
+    messenger.showSnackBar(
       SnackBar(
         key: const ValueKey('similar-removed'),
         content: const Text('A foto saiu do grupo. Nenhuma foto foi alterada.'),
@@ -398,7 +461,6 @@ class _SimilarCompareDialogState extends ConsumerState<SimilarCompareDialog> {
         persist: false,
       ),
     );
-    if (_ids.length < 2 && mounted) Navigator.pop(context);
   }
 
   Future<void> _copySelected() async {
@@ -406,7 +468,7 @@ class _SimilarCompareDialogState extends ConsumerState<SimilarCompareDialog> {
     final id = await showCopyWizard(context, contents: () async => ids, origin: 'similar');
     if (id == null || !mounted) return;
     showTaskStartedNotice(
-      ScaffoldMessenger.of(context),
+      _messenger.currentState!,
       ref,
       'Cópia iniciada. Acompanhe em Tarefas.',
       key: const ValueKey('copy-started'),
@@ -419,82 +481,95 @@ class _SimilarCompareDialogState extends ConsumerState<SimilarCompareDialog> {
     return Dialog(
       key: const ValueKey('similar-compare'),
       insetPadding: const EdgeInsets.all(24),
+      clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: size.width - 48,
         height: size.height - 48,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        child: ScaffoldMessenger(
+          key: _messenger,
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Comparar lado a lado', style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(width: 16),
-                  SimilarLevelBadge(widget.group.level),
-                  const Spacer(),
-                  IconButton(tooltip: 'Fechar', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Marque as fotos que quiser copiar para outro lugar. Nada aqui apaga, move ou altera uma foto.',
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: FutureBuilder<List<LibraryItemDetail?>>(
-                  future: _details,
-                  builder: (context, snap) {
-                    final details = snap.data;
-                    if (details == null) return const Center(child: CircularProgressIndicator());
-                    final byId = {
-                      for (var i = 0; i < widget.group.contentIds.length; i++) widget.group.contentIds[i]: details[i],
-                    };
-                    return ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _ids.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 16),
-                      itemBuilder: (_, i) => _ComparedPhoto(
-                        key: ValueKey('similar-photo-${_ids[i]}'),
-                        contentId: _ids[i],
-                        detail: byId[_ids[i]],
-                        reference: i == 0,
-                        level: _levelToReference(_ids[i]),
-                        selected: _selected.contains(_ids[i]),
-                        onSelected: (v) => setState(() => v ? _selected.add(_ids[i]) : _selected.remove(_ids[i])),
-                        onRemove: () => _removeFromGroup(_ids[i]),
+                  Row(
+                    children: [
+                      Text('Comparar lado a lado', style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(width: 16),
+                      SimilarLevelBadge(widget.group.level),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: 'Fechar',
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
                       ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  TextButton.icon(
-                    key: const ValueKey('similar-compare-dismiss'),
-                    onPressed: () async {
-                      final navigator = Navigator.of(context);
-                      await dismissGroup(context, ref, _ids);
-                      navigator.pop();
-                    },
-                    icon: const Icon(Icons.close),
-                    label: const Text('Não são parecidas'),
+                    ],
                   ),
-                  const Spacer(),
-                  FilledButton.icon(
-                    key: const ValueKey('similar-copy'),
-                    onPressed: _selected.isEmpty ? null : _copySelected,
-                    icon: const Icon(Icons.copy_all),
-                    label: Text(
-                      _selected.isEmpty
-                          ? 'Copiar para…'
-                          : 'Copiar ${plural(_selected.length, 'foto marcada', 'fotos marcadas')} para…',
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Marque as fotos que quiser copiar para outro lugar. Nada aqui apaga, move ou altera uma foto.',
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: FutureBuilder<List<LibraryItemDetail?>>(
+                      future: _details,
+                      builder: (context, snap) {
+                        final details = snap.data;
+                        if (details == null) return const Center(child: CircularProgressIndicator());
+                        final byId = {
+                          for (var i = 0; i < widget.group.contentIds.length; i++)
+                            widget.group.contentIds[i]: details[i],
+                        };
+                        final best = bestQualityId({for (final id in _ids) id: byId[id]?.item});
+                        return ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _ids.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 16),
+                          itemBuilder: (_, i) => _ComparedPhoto(
+                            key: ValueKey('similar-photo-${_ids[i]}'),
+                            contentId: _ids[i],
+                            detail: byId[_ids[i]],
+                            reference: i == 0,
+                            best: _ids[i] == best,
+                            level: _levelToReference(_ids[i]),
+                            selected: _selected.contains(_ids[i]),
+                            onSelected: (v) => setState(() => v ? _selected.add(_ids[i]) : _selected.remove(_ids[i])),
+                            onRemove: () => _removeFromGroup(_ids[i]),
+                          ),
+                        );
+                      },
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      TextButton.icon(
+                        key: const ValueKey('similar-compare-dismiss'),
+                        onPressed: () async {
+                          final navigator = Navigator.of(context);
+                          await dismissGroup(context, ref, _ids, beforeNotice: navigator.pop);
+                        },
+                        icon: const Icon(Icons.close),
+                        label: const Text('Não são parecidas'),
+                      ),
+                      const Spacer(),
+                      FilledButton.icon(
+                        key: const ValueKey('similar-copy'),
+                        onPressed: _selected.isEmpty ? null : _copySelected,
+                        icon: const Icon(Icons.copy_all),
+                        label: Text(
+                          _selected.isEmpty
+                              ? 'Copiar para…'
+                              : 'Copiar ${plural(_selected.length, 'foto marcada', 'fotos marcadas')} para…',
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -508,6 +583,7 @@ class _ComparedPhoto extends StatelessWidget {
     required this.contentId,
     required this.detail,
     required this.reference,
+    required this.best,
     required this.level,
     required this.selected,
     required this.onSelected,
@@ -517,6 +593,9 @@ class _ComparedPhoto extends StatelessWidget {
   final int contentId;
   final LibraryItemDetail? detail;
   final bool reference;
+
+  /// A de maior resolução (ou maior arquivo) do grupo: só um selo, a foto não muda.
+  final bool best;
   final SimilarLevel? level;
   final bool selected;
   final ValueChanged<bool> onSelected;
@@ -575,6 +654,19 @@ class _ComparedPhoto extends StatelessWidget {
                   ),
                 ],
               ),
+              if (best)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: 'Maior resolução deste grupo (no empate, o maior arquivo). Nenhuma foto é alterada.',
+                    child: Chip(
+                      key: ValueKey('similar-best-$contentId'),
+                      avatar: const Icon(Icons.high_quality_outlined, size: 18),
+                      label: const Text('Maior qualidade'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
               if (item != null) BackupStateBadge(item.backup),
               const SizedBox(height: 8),
               Expanded(

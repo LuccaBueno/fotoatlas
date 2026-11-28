@@ -145,6 +145,22 @@ void main() {
     expect(item.members.map((m) => m.role).toSet(), {'photo', 'raw', 'video'});
   });
 
+  test('resumo da seleção: RAW+JPEG e Live marcadas = 2 itens e os 4 arquivos do grupo, como a cópia', () async {
+    final s = await ItemsScenario.create();
+    await s.core.items.detect();
+    final jpg = await s.id('IMG_0001.JPG'), heic = await s.id('IMG_0002.HEIC');
+    final sum = await s.core.library.summarize([jpg, heic]);
+    expect(sum.items, 2);
+    // JPEG (+1 cópia no HD2), RAW, HEIC e MOV: antes contava só os 3 arquivos das fotos principais.
+    expect(sum.files, 5);
+    expect(sum.bytes, 3000 + 9000 + 2000 + 4000);
+    expect(sum.backup[BackupState.single], 3, reason: 'RAW, HEIC e MOV sem backup; o JPEG tem cópia');
+    expect(sum.backup.values.fold<int>(0, (a, b) => a + b), 4, reason: 'cada arquivo do grupo conta');
+    // Marcar o RAW sozinho (filtro por tipo) também conta o grupo, como a cópia.
+    expect((await s.core.library.summarize([await s.id('IMG_0001.CR2')])).items, 1);
+    expect((await s.core.library.summarize([await s.id('IMG_0001.CR2')])).bytes, 12000);
+  });
+
   test('Biblioteca: um item só, com o selo e a pior situação de backup; filtro por tipo mostra cada arquivo', () async {
     final s = await ItemsScenario.create();
     await s.core.items.detect();

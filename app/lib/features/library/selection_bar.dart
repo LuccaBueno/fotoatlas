@@ -11,9 +11,11 @@ import '../tasks/copy_wizard.dart';
 import 'date_dialogs.dart';
 import 'library_controller.dart';
 
-final _summaryProvider = FutureProvider.autoDispose.family<SelectionSummary, Set<int>>(
-  (ref, ids) => ref.watch(libraryBackendProvider).summarize(ids),
-);
+/// Refeito quando o catálogo muda (ex.: depois de uma cópia, o "sem backup" sai).
+final _summaryProvider = FutureProvider.autoDispose.family<SelectionSummary, Set<int>>((ref, ids) {
+  ref.watch(libraryChangesProvider);
+  return ref.watch(libraryBackendProvider).summarize(ids);
+});
 
 /// Barra fixa da seleção: "523 itens · 4,2 GB · 612 arquivos" + situação de
 /// backup e ações em massa (spec §3.1/§10).

@@ -122,3 +122,19 @@ String groupRoleLabel(String role) => switch (role) {
   'video' => 'vídeo',
   _ => 'foto',
 };
+
+/// Quantos há de um tipo, com o nome certo ("2 arquivos RAW", "2 vídeos").
+String mediaTypeCount(String t, int n) => switch (t) {
+  'photo' => plural(n, 'foto', 'fotos'),
+  'raw' => plural(n, 'arquivo RAW', 'arquivos RAW'),
+  'video' => plural(n, 'vídeo', 'vídeos'),
+  _ => plural(n, 'outro arquivo', 'outros arquivos'),
+};
+
+/// Quantos há num dispositivo. Durante o escaneamento o número ainda vai
+/// subir: aparece "escaneando…" no lugar do 0.
+String sourceCountLabel(int n, {required bool scanning}) {
+  final count = plural(n, 'foto ou vídeo', 'fotos e vídeos');
+  if (!scanning) return count;
+  return n == 0 ? 'escaneando…' : '$count · escaneando…';
+}

@@ -846,8 +846,11 @@ class LibraryService {
   }
 
   Future<SelectionSummary> summarize(Iterable<int> contentIds) async {
-    final ids = contentIds.toList();
-    if (ids.isEmpty) return const SelectionSummary(items: 0, bytes: 0, files: 0, backup: {});
+    final selected = contentIds.toSet();
+    if (selected.isEmpty) return const SelectionSummary(items: 0, bytes: 0, files: 0, backup: {});
+    // Item agrupado (RAW+JPEG, Live Photo): tamanho, arquivos e backup contam
+    // o grupo inteiro, como a cópia (que leva todos os arquivos do grupo).
+    final ids = {...selected, ...await _groupMembers(selected.toList())}.toList();
     var bytes = 0, files = 0;
     final backup = <BackupState, int>{};
     const chunk = 20000;
@@ -872,7 +875,22 @@ class LibraryService {
         backup[st] = (backup[st] ?? 0) + s.read<int>('n');
       }
     }
-    return SelectionSummary(items: ids.length, bytes: bytes, files: files, backup: backup);
+    return SelectionSummary(items: selected.length, bytes: bytes, files: files, backup: backup);
+  }
+
+  /// Conteúdos dos itens agrupados ativos que têm algum de [ids].
+  Future<List<int>> _groupMembers(List<int> ids) async {
+    final out = <int>[];
+    for (var i = 0; i < ids.length; i += 20000) {
+      final part = ids.sublist(i, (i + 20000).clamp(0, ids.length)).join(',');
+      for (final r in await db.customSelect('''
+        SELECT m.content_id FROM media_item_members m JOIN media_items i ON i.id = m.item_id
+        WHERE i.split_at IS NULL AND i.id IN (SELECT item_id FROM media_item_members WHERE content_id IN ($part))
+        ''').get()) {
+        out.add(r.read<int>('content_id'));
+      }
+    }
+    return out;
   }
 
   // --- Filtros salvos ---------------------------------------------------------
