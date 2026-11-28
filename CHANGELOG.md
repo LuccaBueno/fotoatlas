@@ -4,6 +4,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.3.0-beta.8] — 2026-11-28 (pré-lançamento)
+
+Traz tudo da `1.3.0-beta.7`. Sem mudança no catálogo (continua na versão 11). Roteiro de teste: item f de `docs\roteiro-teste-fase-9.md`. ADR 0029.
+
+### Mudado
+- **Fazer backup para um HD** (antes "Fazer backup do celular"): o assistente vale para **qualquer origem** — celular, pasta do PC (ex.: Imagens), outro HD, pendrive ou cartão — e para **mais de uma** de uma vez. No passo 1 aparecem os celulares, as unidades e as pastas, e **Escolher uma pasta…**; o que ainda não foi cadastrado é cadastrado ao continuar. Os outros passos valem para todas as origens: conhecer o HD inteiro, ler e conferir cada origem, comparar todas juntas com o HD inteiro pelo conteúdo, prévia, cópia segura e **Comparar de novo**.
+- **A origem nunca pode estar no mesmo lugar do destino:** se a pasta escolhida estiver dentro do HD de destino (ou for o próprio HD), o assistente avisa e não deixa continuar — um backup no mesmo HD não protege as fotos se o HD falhar.
+- **Uma pasta no HD para cada origem**, sugerida pelo nome dela ("Backup do celular", "Backup do PC – Pictures", "Backup do pendrive – …") e editável, com **Manter as pastas da origem** como padrão. Uma foto que está em duas origens é copiada uma vez só. Cada origem vira uma cópia em Tarefas, com o seu relatório.
+- Os avisos só de celular (desbloquear, "Transferência de arquivos", "Confiar", leitura lenta pelo cabo) só aparecem quando a origem é um celular.
+- **Pergunte ao FotoAtlas:** "Como faço backup para um HD (do celular, de uma pasta do PC, de outro HD…)?" e a resposta nova "Posso fazer backup de uma pasta que já está no HD de destino?". Início, boas-vindas, ajuda e "O que o FotoAtlas faz (e o que nunca faz)" sem supor que a origem é um celular.
+- Um backup começado na beta.6 ou na beta.7 e deixado pela metade continua de onde parou.
+
 ## [1.2.2] — 2026-11-28
 
 Ramo `release/1.2.x`, a partir da `v1.2.1`: só esta correção, sem as funções da Fase 9.
