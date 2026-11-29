@@ -45,6 +45,7 @@ export 'src/sources/sources_service.dart';
 export 'src/safe_io/recycle_bin.dart';
 export 'src/settings/settings_store.dart';
 export 'src/sources/volumes.dart';
+export 'src/similar/edited_name.dart';
 export 'src/similar/similar_grouping.dart' show SimilarGroup, SimilarLevel, SimilarPair;
 export 'src/similar/similar_service.dart';
 export 'src/items/media_items_service.dart';

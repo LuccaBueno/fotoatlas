@@ -249,12 +249,23 @@ class LibraryFacets {
 
 /// Resumo da seleção (barra fixa: "523 itens · 4,2 GB · …").
 class SelectionSummary {
-  const SelectionSummary({required this.items, required this.bytes, required this.files, required this.backup});
+  const SelectionSummary({
+    required this.items,
+    required this.bytes,
+    required this.files,
+    required this.backup,
+    this.withVerifiedCopy = 0,
+  });
   final int items;
   final int bytes;
 
-  /// Arquivos (cópias) por trás dos itens.
+  /// Arquivos que a cópia leva (um por conteúdo, com os do grupo: RAW+JPEG
+  /// = 2), o mesmo número da prévia de cópia. As cópias que o conteúdo já
+  /// tem em outros dispositivos não entram aqui (ver [withVerifiedCopy]).
   final int files;
+
+  /// Itens que já têm cópia conferida em mais de um dispositivo.
+  final int withVerifiedCopy;
   final Map<BackupState, int> backup;
 }
 
@@ -851,16 +862,30 @@ class LibraryService {
     // Item agrupado (RAW+JPEG, Live Photo): tamanho, arquivos e backup contam
     // o grupo inteiro, como a cópia (que leva todos os arquivos do grupo).
     final ids = {...selected, ...await _groupMembers(selected.toList())}.toList();
-    var bytes = 0, files = 0;
+    var bytes = 0, files = 0, withCopy = 0;
     final backup = <BackupState, int>{};
     const chunk = 20000;
+    final selectedList = selected.toList();
+    for (var i = 0; i < selectedList.length; i += chunk) {
+      final part = selectedList.sublist(i, (i + chunk).clamp(0, selectedList.length)).join(',');
+      withCopy +=
+          (await db
+                  .customSelect(
+                    'SELECT COUNT(*) AS n FROM (SELECT content_id FROM file_instances fi '
+                    'JOIN sources s ON s.id = fi.source_id AND s.forgotten_at IS NULL '
+                    "WHERE fi.content_id IN ($part) AND fi.availability = 'present' AND fi.hash_status = 'done' "
+                    'GROUP BY content_id HAVING COUNT(DISTINCT fi.source_id) > 1)',
+                  )
+                  .getSingle())
+              .read<int>('n');
+    }
     for (var i = 0; i < ids.length; i += chunk) {
       final part = ids.sublist(i, (i + chunk).clamp(0, ids.length)).join(',');
+      // Um arquivo por conteúdo (como a cópia), não um por cópia catalogada.
       final r = await db
           .customSelect(
-            'SELECT COALESCE(SUM(size_bytes), 0) AS b, '
-            "(SELECT COUNT(*) FROM file_instances WHERE content_id IN ($part) AND availability = 'present') AS f "
-            'FROM contents WHERE id IN ($part)',
+            'SELECT COALESCE(SUM(size_bytes), 0) AS b, COUNT(*) AS f FROM contents WHERE id IN ($part) '
+            "AND id IN (SELECT content_id FROM file_instances WHERE content_id IN ($part) AND availability = 'present')",
           )
           .getSingle();
       bytes += r.read<int>('b');
@@ -875,7 +900,13 @@ class LibraryService {
         backup[st] = (backup[st] ?? 0) + s.read<int>('n');
       }
     }
-    return SelectionSummary(items: selected.length, bytes: bytes, files: files, backup: backup);
+    return SelectionSummary(
+      items: selected.length,
+      bytes: bytes,
+      files: files,
+      backup: backup,
+      withVerifiedCopy: withCopy,
+    );
   }
 
   /// Conteúdos dos itens agrupados ativos que têm algum de [ids].

@@ -54,4 +54,20 @@ void main() {
     expect(brasil.bounds[3], greaterThan(mercatorY(-15.8)));
     expect(contours.states.where((s) => s.code == 'BR').length, 27);
   });
+
+  test('faixa mais curta que cobre os pontos: abre no maior vão (Japão + Fiji = Pacífico)', () {
+    double x(double lon) => mercatorX(lon);
+    final (a, b) = mapSpanX([x(139.75), x(179.33), x(-179.88)]);
+    expect(a, closeTo(x(139.75), 1e-9), reason: 'começa no Japão');
+    expect(b, closeTo(x(-179.88) + 1, 1e-9), reason: 'termina em Fiji, do outro lado da linha de data');
+    expect(normalizeLon(mercatorLon((a + b) / 2)), closeTo(160, 1), reason: 'centro no Pacífico');
+    // Brasil + Lisboa: a faixa pelo Atlântico, sem dar a volta.
+    final (c0, c1) = mapSpanX([x(-43.2), x(-46.6), x(-9.2)]);
+    expect(c0, closeTo(x(-46.6), 1e-9));
+    expect(c1, closeTo(x(-9.2), 1e-9));
+    expect(mapSpanX(const []), (0.0, 1.0));
+    expect(mapSpanX([0.3]), (0.3, 0.3));
+    // A folga dos lados cabe a maior bolha.
+    expect(mapEdgeMargin, greaterThan(mapBubbleRadius(1000000)));
+  });
 }

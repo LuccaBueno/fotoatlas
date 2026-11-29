@@ -135,6 +135,31 @@ class MapCluster {
 /// Raio, em pixels, da bolha de um grupo com [count] itens.
 double mapBubbleRadius(int count) => 13 + 4 * math.log(math.max(1, count)) / math.ln10;
 
+/// Folga, em pixels, de cada lado do mundo no zoom mínimo: a maior bolha (um
+/// milhão de itens) mais um respiro. O mundo fica um pouco mais estreito que
+/// a área do mapa, então nenhuma bolha é cortada na borda (nem a da linha de
+/// data, como Fiji), e mesmo assim aparece uma vez só.
+final double mapEdgeMargin = mapBubbleRadius(1000000) + 4;
+
+/// Faixa de x (0..1 de Mercator; o fim pode passar de 1, dando a volta) que
+/// cobre todos os [xs] pelo caminho mais curto: o mundo "abre" no maior vão
+/// sem pontos. Japão + Fiji → a faixa do Pacífico, não a volta pela Europa.
+(double, double) mapSpanX(List<double> xs) {
+  if (xs.isEmpty) return (0, 1);
+  final s = [for (final x in xs) x - x.floorToDouble()]..sort();
+  // Vão entre o último e o primeiro, dando a volta pela linha de data.
+  var gap = s.first + 1 - s.last;
+  var span = (s.first, s.last);
+  for (var i = 0; i + 1 < s.length; i++) {
+    final g = s[i + 1] - s[i];
+    if (g > gap) {
+      gap = g;
+      span = (s[i + 1], s[i] + 1);
+    }
+  }
+  return span;
+}
+
 /// Agrupa os pontos quando o mundo inteiro mede [worldPx] pixels: primeiro
 /// numa grade de [cellPx] pixels e depois juntando as bolhas que ainda se
 /// sobrepõem (de células vizinhas, inclusive dos dois lados da linha de

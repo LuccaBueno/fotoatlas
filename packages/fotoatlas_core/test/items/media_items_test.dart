@@ -151,14 +151,47 @@ void main() {
     final jpg = await s.id('IMG_0001.JPG'), heic = await s.id('IMG_0002.HEIC');
     final sum = await s.core.library.summarize([jpg, heic]);
     expect(sum.items, 2);
-    // JPEG (+1 cópia no HD2), RAW, HEIC e MOV: antes contava só os 3 arquivos das fotos principais.
-    expect(sum.files, 5);
+    // JPEG, RAW, HEIC e MOV: os 4 que a cópia leva. A cópia do JPEG no HD2 não
+    // conta como mais um arquivo (beta.9 dizia 5; antes disso, 3).
+    expect(sum.files, 4);
+    expect(sum.withVerifiedCopy, 1, reason: 'o JPEG já tem cópia conferida no HD2');
     expect(sum.bytes, 3000 + 9000 + 2000 + 4000);
     expect(sum.backup[BackupState.single], 3, reason: 'RAW, HEIC e MOV sem backup; o JPEG tem cópia');
     expect(sum.backup.values.fold<int>(0, (a, b) => a + b), 4, reason: 'cada arquivo do grupo conta');
     // Marcar o RAW sozinho (filtro por tipo) também conta o grupo, como a cópia.
     expect((await s.core.library.summarize([await s.id('IMG_0001.CR2')])).items, 1);
     expect((await s.core.library.summarize([await s.id('IMG_0001.CR2')])).bytes, 12000);
+  });
+
+  test('resumo da seleção depois de copiar: "2 itens · 4 arquivos", o mesmo número da prévia de cópia', () async {
+    final s = await ItemsScenario.create();
+    await s.core.items.detect();
+    final jpg = await s.id('IMG_0001.JPG'), heic = await s.id('IMG_0002.HEIC');
+    Future<CopyPreview> preview() => s.core.copies.preview(
+      CopyRequest(contentIds: [jpg, heic], destSourceId: s.dstId, destFolder: 'outra', template: ''),
+    );
+    final first = await preview();
+    expect(first.items, hasLength(4));
+    expect((await s.core.library.summarize([jpg, heic])).files, first.items.length);
+    final op = await s.core.copies.start(first);
+    await s.core.copies.waitIdle();
+    expect((await s.core.copies.view(op))!.status, OpStatus.completed);
+
+    // Agora cada conteúdo tem 2 ou 3 cópias catalogadas: continua 4 arquivos.
+    final sum = await s.core.library.summarize([jpg, heic]);
+    expect(sum.items, 2);
+    expect(sum.files, 4, reason: 'antes: 9 (origem + cópias)');
+    expect(sum.withVerifiedCopy, 2, reason: 'cada um já tem cópia conferida em outro lugar');
+    // Copiar de novo para um disco novo: a prévia leva os mesmos 4.
+    final third = await s.env.addFolder(
+      'Mais',
+      name: 'Terceiro',
+      volume: s.env.addVolume('Terceiro', mount: r'H:\'),
+    );
+    await s.env.scan(third);
+    final other = await s.core.copies.preview(CopyRequest(contentIds: [jpg, heic], destSourceId: third, template: ''));
+    expect(other.items.length, sum.files);
+    expect(other.copiesElsewhere.map((e) => e.sourceName), contains('Backup'));
   });
 
   test('Biblioteca: um item só, com o selo e a pior situação de backup; filtro por tipo mostra cada arquivo', () async {
