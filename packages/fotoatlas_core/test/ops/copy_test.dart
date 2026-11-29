@@ -479,4 +479,53 @@ void main() {
     expect(preview.canStart, isFalse);
     expect(preview.blocker, contains('desconectado'));
   });
+
+  test('prévia avisa o que já tem cópia conferida em outro lugar e pode copiar de novo para o mesmo destino', () async {
+    final s = await CopyScenario.create();
+    // Um terceiro disco já recebeu duas fotos (cópia conferida).
+    final other = s.env.addVolume('agrupadas', mount: r'H:\');
+    final agrupadas = await s.env.addFolder('Destino', name: 'Destino agrupadas', volume: other);
+    final all = await s.allContents();
+    final two = [
+      for (final r
+          in await s.env.db
+              .customSelect(
+                "SELECT content_id FROM file_instances WHERE source_id = ? AND name IN ('IMG_0002.jpg', 'IMG_0004.jpg')",
+                variables: [Variable.withString(s.src)],
+              )
+              .get())
+        r.read<int>('content_id'),
+    ];
+    final first = await s.copies.preview(
+      CopyRequest(contentIds: two, destSourceId: agrupadas, template: '', preferSourceIds: [s.src]),
+    );
+    expect(first.copiesElsewhere, isEmpty, reason: 'só a origem tem essas fotos');
+    expect(await s.run(first), isA<OperationView>().having((o) => o.status, 'status', OpStatus.completed));
+
+    // Agora para o HD backup: aviso, sem bloquear.
+    final toBackup = await s.preview(contents: all);
+    expect(toBackup.canStart, isTrue);
+    expect(toBackup.copiesElsewhere.single.sourceName, 'Destino agrupadas');
+    expect(toBackup.copiesElsewhere.single.items, 2);
+    expect(toBackup.alreadyThere, 1, reason: 'ja_tenho.jpg = IMG_0001');
+    expect(toBackup.items.map((i) => i.srcRelPath), isNot(contains('fotos/IMG_0001.jpg')));
+
+    // "Pular os que já têm cópia neste destino" desmarcado: mais uma cópia, na pasta escolhida.
+    final again = await s.copies.preview(
+      CopyRequest(
+        contentIds: all,
+        destSourceId: s.dst,
+        destFolder: 'Outra pasta',
+        template: '',
+        preferSourceIds: [s.src],
+        skipAlreadyInDest: false,
+      ),
+    );
+    expect(again.items.map((i) => i.srcRelPath), contains('fotos/IMG_0001.jpg'));
+    expect(again.items.firstWhere((i) => i.srcRelPath == 'fotos/IMG_0001.jpg').dstRelPath, 'Outra pasta/IMG_0001.jpg');
+    final op = await s.run(again);
+    expect(op.status, OpStatus.completed, reason: op.pauseReason);
+    expect(File(p.join(s.dstDir.path, 'ja_tenho.jpg')).existsSync(), isTrue, reason: 'o que estava lá fica');
+    expect(sha(File(p.join(s.dstDir.path, 'Outra pasta', 'IMG_0001.jpg')).readAsBytesSync()), sha(bytes(1, 3000)));
+  });
 }

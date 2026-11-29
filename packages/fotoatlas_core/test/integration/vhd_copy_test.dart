@@ -141,6 +141,92 @@ void main() {
   );
 
   test(
+    'HD cadastrado inteiro (raiz do volume) e pasta que não existe: copia, cria os níveis e retoma a tarefa da beta.8',
+    () async {
+      // Bug da 1.3.0-beta.8: com o destino na raiz do volume e sem
+      // `.fotoatlas-tmp` ainda, a cópia pausava na hora com "O disco de
+      // destino não está acessível (foi desconectado?)" e Continuar repetia.
+      final temp = await createTestTemp();
+      final root = await attachVhd(temp, 'raiz', sizeMb: 64, fs: 'ntfs', label: 'LUCCAHD');
+      final src = Directory(p.join(temp.path, 'tem backup'))..createSync();
+      final files = {
+        'Pedra Selada_19_07_2025/IMG_0001.jpg': randomBytes(21, 200 << 10),
+        'Pedra Selada_19_07_2025/dia 2/tarde/IMG_0002.jpg': randomBytes(22, 300 << 10),
+        'Itatiaia/VID_0003.mp4': randomBytes(23, 500 << 10),
+      };
+      for (final e in files.entries) {
+        File(p.join(src.path, e.key))
+          ..parent.createSync(recursive: true)
+          ..writeAsBytesSync(e.value);
+      }
+      final core = await openCore(temp);
+      final a = (await core.sources.addPath(src.path, name: 'tem backup')).sourceId;
+      final b = (await core.sources.addPath(root, name: 'LuccaHD')).sourceId;
+      expect((await core.sources.byId(b))!.rootRelPath, '', reason: 'o volume inteiro, como E:\\');
+      await scanAndHash(core, [a, b]);
+      expect(Directory('$root.fotoatlas-tmp').existsSync(), isFalse, reason: 'HD que nunca recebeu cópia');
+      final ids = await core.compare.missingContentIds(Scope([ScopeEntry(a, '')]), Scope([ScopeEntry(b, '')]));
+      CopyRequest request() => CopyRequest(
+        contentIds: ids,
+        destSourceId: b,
+        destFolder: 'Trilhas',
+        template: FolderTemplate.original.pattern,
+        preferSourceIds: [a],
+        origin: 'backup',
+      );
+
+      final preview = await core.copies.preview(request());
+      expect(preview.foldersToCreate, containsAll(['Trilhas', 'Trilhas/Pedra Selada_19_07_2025/dia 2/tarde']));
+      final op = await core.copies.start(preview);
+      await core.copies.waitIdle();
+      final view = (await core.copies.view(op))!;
+      expect(view.status, OpStatus.completed, reason: view.pauseReason);
+      for (final e in files.entries) {
+        expect(sha(File(p.join(root, 'Trilhas', e.key)).readAsBytesSync()), sha(e.value), reason: e.key);
+      }
+
+      // A tarefa pausada da beta.8 (todos os itens pendentes, sem .part):
+      // a versão corrigida continua dela, sem recomeçar nem duplicar.
+      // Só o que este teste gravou, dentro do VHD temporário.
+      void wipeOurs() {
+        for (final dir in ['Trilhas', '.fotoatlas-tmp']) {
+          final d = Directory(p.join(root, dir));
+          if (d.existsSync()) d.deleteSync(recursive: true);
+        }
+      }
+
+      wipeOurs();
+      await core.catalog.db.customStatement("DELETE FROM file_instances WHERE source_id = '$b'");
+      final again = await core.copies.preview(request());
+      final paused = await core.copies.start(again);
+      await core.copies.pause(paused);
+      await core.copies.waitIdle();
+      await core.catalog.db.customStatement(
+        "UPDATE operation_items SET state = 'pending', tmp_rel_path = NULL, dst_rel_path_final = NULL "
+        "WHERE operation_id = '$paused'",
+      );
+      wipeOurs();
+      expect(Directory('$root.fotoatlas-tmp').existsSync(), isFalse);
+      await core.catalog.db.customStatement(
+        "UPDATE operations SET status = 'paused', summary_json = '{\"pausedReason\":\"O disco de destino não está "
+        "acessível (foi desconectado?). Conecte-o e toque em Continuar.\"}' WHERE id = '$paused'",
+      );
+      final r = await core.copies.resumeAndReport(paused, settle: const Duration(seconds: 30));
+      await core.copies.waitIdle();
+      expect(r.result, anyOf(ResumeResult.finished, ResumeResult.running));
+      final done = (await core.copies.view(paused))!;
+      expect(done.status, OpStatus.completed, reason: done.pauseReason);
+      final copied = [
+        for (final f in Directory(p.join(root, 'Trilhas')).listSync(recursive: true).whereType<File>())
+          p.relative(f.path, from: p.join(root, 'Trilhas')).replaceAll(r'\', '/'),
+      ];
+      expect(copied.toSet(), files.keys.toSet(), reason: 'cada arquivo uma vez, sem _1');
+    },
+    skip: _enabled ? false : 'defina FOTOATLAS_VHD_TESTS=1 (exige administrador)',
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
     'disco cheio de verdade no meio da cópia: pausa, nada pela metade, e a prévia avisa',
     () async {
       final temp = await createTestTemp();

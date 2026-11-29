@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../catalog/catalog_database.dart';
 import '../items/media_items_service.dart';
+import '../platform/win32/kernel32.dart' show fileAttributeDirectory;
 import '../platform/win_fs.dart';
 import '../safe_io/source_reader.dart';
 import '../sources/sources_service.dart';
@@ -104,7 +105,8 @@ class CopyPlanner {
       if (there.contains(contentId)) {
         alreadyThere++;
         alreadyBytes += candidates.isEmpty ? 0 : candidates.first.size;
-        return null;
+        // Mais uma cópia no mesmo destino só a pedido (a origem é outra fonte).
+        if (request.skipAlreadyInDest) return null;
       }
       final usable = candidates.where((r) => r.sourceId != request.destSourceId).toList();
       if (usable.isEmpty) {
@@ -138,6 +140,9 @@ class CopyPlanner {
       return src;
     }
 
+    // Itens com cópia conferida em outro dispositivo (aviso, não bloqueia).
+    final elsewhere = <String, int>{};
+    final sourceNames = <String, String>{};
     for (final unit in units) {
       final picked = [for (final id in unit) (id, pick(id))];
       final ready = [
@@ -145,6 +150,16 @@ class CopyPlanner {
           if (src != null) (id, src),
       ];
       if (ready.isEmpty) continue;
+      final others = {
+        for (final (id, src) in ready)
+          for (final r in byContent[id] ?? const <_Row>[])
+            if (r.availability == 'present' && r.sourceId != request.destSourceId && r.sourceId != src.sourceId)
+              r.sourceId: r.sourceName,
+      };
+      sourceNames.addAll(others);
+      for (final id in others.keys) {
+        elsewhere[id] = (elsewhere[id] ?? 0) + 1;
+      }
       // O grupo fica junto: todos na pasta da foto principal (ou do primeiro
       // que vai ser copiado) e, se um nome já existir, o mesmo sufixo em todos.
       final lead = ready.first.$2;
@@ -208,6 +223,23 @@ class CopyPlanner {
     final folderList = [for (final e in folders.entries) PlannedFolder(e.key, e.value.$1, e.value.$2)]
       ..sort((a, b) => a.relPath.toLowerCase().compareTo(b.relPath.toLowerCase()));
 
+    // Toda pasta do caminho (inclusive as do meio, sem arquivo direto) que
+    // ainda não existe no disco: a cópia cria, a prévia mostra.
+    final prefixes = <String>{};
+    for (final dir in folders.keys) {
+      final parts = dir.split('/').where((s) => s.isNotEmpty).toList();
+      for (var i = 1; i <= parts.length; i++) {
+        prefixes.add(parts.take(i).join('/'));
+      }
+    }
+    final toCreate = [
+      for (final f in prefixes)
+        if (!_isDirectory(joinNative(root, f))) f,
+    ]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final elsewhereList = [
+      for (final e in elsewhere.entries) ElsewhereCopies(e.key, sourceNames[e.key] ?? '?', e.value),
+    ]..sort((a, b) => b.items != a.items ? b.items - a.items : a.sourceName.compareTo(b.sourceName));
+
     return CopyPreview(
       request: request,
       destName: dest.name,
@@ -221,7 +253,17 @@ class CopyPlanner {
       freeBytes: freeSpace(root),
       reserveBytes: reserveBytes,
       folders: folderList,
+      foldersToCreate: toCreate,
+      copiesElsewhere: elsewhereList,
     );
+  }
+
+  static bool _isDirectory(String path) {
+    try {
+      return attributesOf(path).attributes & fileAttributeDirectory != 0;
+    } on Win32Exception {
+      return false;
+    }
   }
 
   CopyPreview _blocked(CopyRequest request, String name, String why) => CopyPreview(

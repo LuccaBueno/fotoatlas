@@ -87,11 +87,22 @@ class PartWriter {
 
 /// Cria [dirPath] e as pastas acima que faltarem (nunca apaga nem substitui
 /// nada). Lança [Win32Exception] se um nome do caminho já for um arquivo.
+///
+/// A raiz de um volume (`E:`, `\\?\Volume{…}`) nunca é criada: sem a barra
+/// final o Windows não a reconhece como pasta (`GetFileAttributesExW` dá o
+/// erro 87), então ela é conferida com a barra. Antes da 1.3.0-beta.10 a
+/// subida chegava até a raiz, tentava criá-la e a cópia para a raiz de um HD
+/// que ainda não tinha `.fotoatlas-tmp` pausava como "disco desconectado".
 void ensureDirectory(String dirPath) {
   final full = dirPath.replaceAll('/', r'\').replaceAll(RegExp(r'\\+$'), '');
   if (_isDirectory(full)) return;
   final parent = p.windows.dirname(full);
-  if (parent != full) ensureDirectory(parent);
+  if (parent == full || isVolumeRootPath(full)) {
+    if (_isDirectory('$full\\')) return;
+    // Raiz inacessível: o volume saiu (nunca se tenta "criar" uma raiz).
+    throw Win32Exception('GetFileAttributesExW', errorPathNotFound, full);
+  }
+  ensureDirectory(parent);
   retryOnZeroError(() {
     final ok = using((arena) => createDirectory(toExtendedPath(full).toNativeUtf16(allocator: arena), nullptr));
     if (ok != 0) return;
@@ -99,6 +110,41 @@ void ensureDirectory(String dirPath) {
     if (code == errorAlreadyExists && _isDirectory(full)) return;
     throw Win32Exception('CreateDirectoryW', code, full);
   });
+}
+
+/// Mensagem de pausa para uma falha ao gravar no destino de raiz [root].
+///
+/// "Desconectado" só quando a raiz do destino de fato não pode ser listada
+/// agora; qualquer outra falha diz o que não deu certo ([doing]) e o motivo
+/// do Windows em palavras simples (ex.: "acesso negado").
+String destProblem(String root, String doing, int? win32) {
+  if (!directoryAccessible(root)) {
+    return 'O disco de destino não está acessível (foi desconectado?). Conecte-o e toque em Continuar.';
+  }
+  return 'O disco de destino está conectado, mas não foi possível $doing: ${win32Reason(win32)}. '
+      'Nada se perdeu: resolva e toque em Continuar.';
+}
+
+/// Motivo de um código Win32 em palavras simples.
+String win32Reason(int? code) => switch (code) {
+  errorPathNotFound || errorFileNotFound => 'uma pasta do caminho não foi encontrada (código $code)',
+  errorAccessDenied => 'acesso negado pelo Windows (código $code; a pasta pode ser só leitura ou protegida)',
+  errorAlreadyExists || errorFileExists => 'já existe um arquivo com esse nome onde devia ficar a pasta (código $code)',
+  errorFilenameExcedRange => 'o caminho ficou longo demais (código $code)',
+  123 => 'o nome tem caracteres que o disco não aceita (código 123)',
+  errorDiskFull || errorHandleDiskFull => 'o disco está cheio (código $code)',
+  errorSharingViolation || errorLockViolation => 'outro programa está usando o arquivo (código $code)',
+  null => 'erro desconhecido',
+  _ => 'erro do Windows (código $code)',
+};
+
+/// `true` se [path] (sem a barra final) é a raiz de um volume: `E:`,
+/// `\\?\E:`, `\\?\Volume{…}` ou `\\?\GLOBALROOT\Device\…` sem subpasta.
+bool isVolumeRootPath(String path) {
+  final s = path.replaceAll('/', r'\').replaceAll(RegExp(r'\\+$'), '');
+  return RegExp(r'^(\\\\\?\\)?[A-Za-z]:$').hasMatch(s) ||
+      RegExp(r'^\\\\\?\\Volume\{[^}\\]+\}$', caseSensitive: false).hasMatch(s) ||
+      RegExp(r'^\\\\\?\\GLOBALROOT\\Device\\[^\\]+$', caseSensitive: false).hasMatch(s);
 }
 
 bool _isDirectory(String path) {

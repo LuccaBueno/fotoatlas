@@ -142,6 +142,32 @@ class CopyService {
     _enqueue(operationId);
   }
 
+  /// "Continuar" com resposta: continua e espera até [settle] para dizer o
+  /// que aconteceu — pausou de novo (e por quê), terminou, está copiando ou
+  /// está na fila atrás de outra cópia. A tela sempre mostra o resultado.
+  Future<ResumeOutcome> resumeAndReport(String operationId, {Duration settle = const Duration(seconds: 2)}) async {
+    final before = await view(operationId);
+    if (before == null) return const ResumeOutcome(ResumeResult.gone);
+    if (!before.isOpen) return ResumeOutcome(ResumeResult.finished, before);
+    final askedAt = nowMs();
+    await resume(operationId);
+    final until = DateTime.now().add(settle);
+    while (true) {
+      final v = await view(operationId);
+      if (v == null) return const ResumeOutcome(ResumeResult.gone);
+      if (!v.isOpen) return ResumeOutcome(ResumeResult.finished, v);
+      final pausedAt = v.pausedAt?.millisecondsSinceEpoch;
+      if (v.status == OpStatus.paused && pausedAt != null && pausedAt >= askedAt) {
+        return ResumeOutcome(ResumeResult.pausedAgain, v);
+      }
+      if (DateTime.now().isAfter(until)) {
+        final queued = _queue.contains(operationId) && _runningOp != operationId;
+        return ResumeOutcome(queued ? ResumeResult.queued : ResumeResult.running, v);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    }
+  }
+
   /// Pausa: o arquivo do momento volta para a fila (o `.part` dele é
   /// descartado) e o resto espera "Continuar".
   Future<void> pause(String operationId) async {
@@ -154,7 +180,7 @@ class CopyService {
     _queue.remove(operationId);
     final op = await _op(operationId);
     if (op != null && (op.status == OpStatus.confirmed || op.status == OpStatus.running)) {
-      await _setStatus(operationId, OpStatus.paused);
+      await _setStatus(operationId, OpStatus.paused, summary: {'pausedReason': null, 'pausedAt': nowMs()});
     }
   }
 
@@ -410,9 +436,9 @@ class CopyService {
     crashpoint('copy.after_copying_commit');
     try {
       ensureDirectory(joinNative(root, tempDirName));
-    } on Win32Exception {
+    } on Win32Exception catch (e) {
       await _transition(op.id, item.id, ItemState.copying, ItemState.pending, set: {'tmp_rel_path': null});
-      return const _Pause('O disco de destino não está acessível (foi desconectado?). Conecte-o e toque em Continuar.');
+      return _Pause(destProblem(root, 'criar a pasta de trabalho "$tempDirName"', e.code));
     }
 
     final stop = _stop = Completer<void>();
@@ -466,6 +492,8 @@ class CopyService {
             full ? PumpFailure.diskFull : failure,
             win32 == null ? message : '$message [Win32 $win32]',
             srcRoot: srcRoot,
+            root: root,
+            win32: win32,
           );
       }
     }
@@ -520,8 +548,9 @@ class CopyService {
       case PumpStopped():
         await _discardAndRequeue(op.id, item.id, ItemState.verifying, part, 'Pausada durante a conferência.');
         return const _Stopped();
-      case PumpFailed(:final failure, :final message):
-        if (failure == PumpFailure.destUnavailable) return _Pause('$message Conecte o disco e toque em Continuar.');
+      case PumpFailed(:final failure, :final message, :final win32):
+        // O item fica em `verifying`: a recuperação ao continuar decide (L1).
+        if (failure == PumpFailure.destUnavailable) return _Pause(destProblem(root, 'reler a cópia', win32));
         await _transition(op.id, item.id, ItemState.verifying, ItemState.failed, set: _err('verify_error', message));
         return const _Next();
       case PumpDone(:final sha256):
@@ -621,8 +650,15 @@ class CopyService {
           target = next;
           continue;
         }
+        final slash = target.lastIndexOf('/');
         return _Pause(
-          'Não foi possível publicar no destino (${e.code}). Confira se o disco está conectado e toque em Continuar.',
+          destProblem(
+            root,
+            slash > 0
+                ? 'criar a pasta "${target.substring(0, slash).replaceAll('/', r'\')}" ou pôr o arquivo nela'
+                : 'pôr o arquivo no lugar',
+            e.code,
+          ),
         );
       }
       crashpoint('copy.after_move');
@@ -726,6 +762,8 @@ class CopyService {
     PumpFailure failure,
     String message, {
     String? srcRoot,
+    required String root,
+    int? win32,
   }) async {
     switch (failure) {
       case PumpFailure.diskFull:
@@ -733,9 +771,7 @@ class CopyService {
         return const _Pause('O disco de destino ficou sem espaço. Libere espaço e toque em Continuar.');
       case PumpFailure.destUnavailable:
         await _discardAndRequeue(opId, itemId, ItemState.copying, part, message);
-        return const _Pause(
-          'O disco de destino não está acessível (foi desconectado?). Conecte-o e toque em Continuar.',
-        );
+        return _Pause(destProblem(root, 'gravar o arquivo temporário', win32));
       case PumpFailure.sourceMissing when srcRoot != null && !directoryAccessible(srcRoot):
         // A unidade inteira saiu: não é "arquivo sumiu" (regra 9).
         await _discardAndRequeue(opId, itemId, ItemState.copying, part, message);
@@ -1001,6 +1037,10 @@ class CopyService {
           totalBytes: (bytes[o.id] ?? const {}).values.fold(0, (s, n) => s + n),
           doneBytes: (bytes[o.id]?[ItemState.published] ?? 0) + (bytes[o.id]?[ItemState.skippedIdentical] ?? 0),
           pauseReason: _summary(o)['pausedReason'] as String?,
+          pausedAt: switch (_summary(o)['pausedAt']) {
+            final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+            _ => null,
+          },
           origin: _params(o)['origin'] as String?,
           undoOf: o.undoOf,
         ),
@@ -1207,8 +1247,15 @@ class CopyService {
 
   Future<void> _pauseOp(String opId, String? reason) async {
     final op = await _op(opId);
-    if (op == null || op.status == OpStatus.paused && _summary(op)['pausedReason'] == reason) return;
-    await _setStatus(opId, OpStatus.paused, summary: {'pausedReason': reason});
+    if (op == null) return;
+    final summary = {'pausedReason': reason, 'pausedAt': nowMs()};
+    if (op.status == OpStatus.paused && _summary(op)['pausedReason'] == reason) {
+      // Mesma pausa de novo: só a hora muda (sem repetir o evento no diário).
+      await _setStatus(opId, OpStatus.paused, summary: summary);
+      await _emitProgress(opId, running: false);
+      return;
+    }
+    await _setStatus(opId, OpStatus.paused, summary: summary);
     await _event(opId, null, op.status, OpStatus.paused, reason ?? 'Pausada.');
     await _emitProgress(opId, running: false);
   }

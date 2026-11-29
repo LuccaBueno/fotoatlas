@@ -56,7 +56,13 @@ class CopyRequest {
     this.toConfirmFolder = undatedFolder,
     this.fileNames = const {},
     this.keepGroups = true,
+    this.skipAlreadyInDest = true,
   });
+
+  /// O que o destino já tem (em qualquer pasta) fica de fora. `false` = mais
+  /// uma cópia na pasta escolhida, a pedido ("Pular os que já têm cópia
+  /// neste destino" desmarcado).
+  final bool skipAlreadyInDest;
 
   /// Conteúdos escolhidos (Comparar ou Biblioteca).
   final List<int> contentIds;
@@ -168,8 +174,18 @@ class CopyPreview {
     required this.freeBytes,
     required this.reserveBytes,
     required this.folders,
+    this.foldersToCreate = const [],
+    this.copiesElsewhere = const [],
     this.blocker,
   });
+
+  /// Pastas (relativas à raiz do destino, com `/`) que ainda não existem e vão
+  /// ser criadas, de cima para baixo (`Trilhas`, `Trilhas/2025`…).
+  final List<String> foldersToCreate;
+
+  /// Itens da cópia que já têm cópia conferida em outro dispositivo (nem a
+  /// origem escolhida nem este destino), por dispositivo. Só aviso.
+  final List<ElsewhereCopies> copiesElsewhere;
 
   final CopyRequest request;
   final String destName;
@@ -213,6 +229,16 @@ class CopyPreview {
   /// Espaço suficiente (ou desconhecido: a checagem por arquivo protege).
   bool get enoughSpace => freeBytes == null || freeBytes! >= totalBytes + reserveBytes;
   bool get canStart => blocker == null && items.isNotEmpty && enoughSpace;
+}
+
+/// "2 itens já têm cópia conferida em: Destino agrupadas".
+class ElsewhereCopies {
+  const ElsewhereCopies(this.sourceId, this.sourceName, this.items);
+  final String sourceId;
+  final String sourceName;
+
+  /// Itens (um RAW+JPEG conta uma vez) desta cópia que esse dispositivo tem.
+  final int items;
 }
 
 /// Progresso da operação em andamento.
@@ -262,6 +288,7 @@ class OperationView {
     this.startedAt,
     this.finishedAt,
     this.pauseReason,
+    this.pausedAt,
     this.origin,
     this.undoOf,
   });
@@ -285,6 +312,10 @@ class OperationView {
   /// Bytes dos itens já publicados ou que o destino já tinha.
   final int doneBytes;
   final String? pauseReason;
+
+  /// Quando pausou pela última vez (também quando "Continuar" pausou de novo
+  /// pelo mesmo motivo); `null` em pausas de antes da 1.3.0-beta.10.
+  final DateTime? pausedAt;
   final String? origin;
 
   int count(String state) => counts[state] ?? 0;
@@ -300,6 +331,30 @@ class OperationView {
   /// Desfazer: a reorganização que esta operação desfaz.
   final String? undoOf;
   bool get isOpen => OpStatus.open.contains(status);
+}
+
+/// O que aconteceu ao tocar em "Continuar" ([CopyService.resumeAndReport]).
+enum ResumeResult {
+  /// Está copiando.
+  running,
+
+  /// Esperando outra cópia terminar.
+  queued,
+
+  /// Pausou de novo: o motivo está em [ResumeOutcome.view].
+  pausedAgain,
+
+  /// Já tinha terminado (ou terminou logo).
+  finished,
+
+  /// A tarefa não existe mais.
+  gone,
+}
+
+class ResumeOutcome {
+  const ResumeOutcome(this.result, [this.view]);
+  final ResumeResult result;
+  final OperationView? view;
 }
 
 /// Um item para os detalhes da tela Tarefas.
