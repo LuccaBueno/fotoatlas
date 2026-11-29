@@ -4,6 +4,24 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.3.0-beta.10] — 2026-11-29 (pré-lançamento)
+
+Traz tudo da `1.3.0-beta.9`, a correção de uma cópia que travava no uso real e os ajustes do teste da beta.9. Sem mudança no catálogo (continua na versão 11): uma cópia pausada pela beta.8 ou pela beta.9 continua de onde parou. Roteiro de teste: item j de `docs\roteiro-teste-fase-9.md`.
+
+### Corrigido
+- **Cópia para um HD cadastrado inteiro (ex.: `E:\`) que nunca recebeu cópia:** pausava na hora com "O disco de destino não está acessível (foi desconectado?)", com o HD conectado, e **Continuar** repetia a mesma pausa sem mostrar nada. O FotoAtlas tentava criar a própria raiz do disco ao preparar a pasta de trabalho (`.fotoatlas-tmp`), porque o Windows não reconhece a raiz sem a barra final. Agora a raiz nunca é "criada", e a cópia cria todas as pastas que faltam no destino (a "Pasta no HD" e as subpastas da origem, em vários níveis), sem sobrescrever nada. A tarefa pausada continua de onde parou, sem recomeçar e sem duplicar.
+- **"Disco desconectado" só quando ele saiu de verdade:** qualquer outro problema no destino diz que o disco está conectado, o que não deu certo e por quê (ex.: acesso negado, já existe um arquivo com esse nome).
+- **Continuar sempre responde:** em Tarefas e no assistente de backup, aparece se a cópia voltou a andar, está na fila ou pausou de novo, com o motivo e a hora da tentativa. O motivo da pausa aparece também no passo 6 do assistente e nos Detalhes (antes: "Nenhum problema até agora").
+- **Mapa:** arrastar para os lados não tem fim (o mundo dá a volta), para centrar qualquer continente ou o Pacífico; continua o mundo uma vez só no mais afastado, sem pontos repetidos. Nenhuma bolinha fica cortada na borda (o "2" de Fiji ficava pela metade à direita). **Ver todos os locais** escolhe o melhor centro (Japão + Fiji → o Pacífico) e enquadra as bolinhas inteiras.
+- **Parecidas › Comparar lado a lado:** **Desfazer** depois de **Tirar do grupo** põe a foto de volta na janela aberta, na hora, e o selo **Maior qualidade** é recalculado.
+- **Maior qualidade:** com resoluções iguais, ganha a original da câmera (`IMG_0101.jpg`), não a cópia editada (`IMG_0101_editada.jpg`), mesmo que a editada seja maior; o tamanho do arquivo só desempata entre originais.
+- **Rodapé da seleção:** conta os arquivos que a cópia leva ("2 itens · … · 4 arquivos"), o mesmo número da prévia; as cópias que já existem em outros dispositivos não somam mais (antes: 8) e viram a frase "cada um já tem cópia conferida em outro lugar".
+- **Fazer backup para um HD, passo 1:** o HD escolhido como destino sai das origens (desligado, com "é o destino") e nunca vem marcado como origem; uma origem dentro do destino mostra o motivo nela mesma (antes o erro ficava só no rodapé, com Continuar cinza); trocar de destino ajusta as origens. O disco do Windows (`C:\`) não aparece mais como destino; como origem, avisa que vai ler o disco inteiro e sugere escolher uma pasta.
+- **Fazer backup para um HD, passos 5 e 6:** "Como vai ficar no HD" mostra a "Pasta no HD" com as pastas da origem dentro dela (antes elas apareciam direto na raiz) e marca as pastas novas; embaixo da pasta, "as fotos vão para E:\Trilhas", a cada tecla. O passo 6 mostra o caminho completo (`E:\Trilhas`) e as pastas que vão ser criadas.
+
+### Adicionado
+- **Prévia de cópia:** "2 itens já têm cópia conferida em: Destino agrupadas" (só aviso; a cópia continua permitida) e a opção **Pular os que já têm cópia neste destino** quando o destino já tem parte do conteúdo (desmarcada, eles ganham mais uma cópia na pasta escolhida). A prévia mostra também o caminho completo e as pastas novas que a cópia vai criar.
+
 ## [1.3.0-beta.9] — 2026-11-28 (pré-lançamento)
 
 Traz tudo da `1.3.0-beta.8` e as correções pedidas no teste de dezembro. Sem mudança no catálogo (continua na versão 11). Roteiro de teste: item i de `docs\roteiro-teste-fase-9.md`.
