@@ -14,3 +14,9 @@ tags:
   # (run 46059361792, tentativa 2): era o disco do runner, ver scan_50k.dart.
   disco_pesado:
     timeout: 10x
+  # Discos reais (VHD pelo diskpart): o serviço de discos do Windows não
+  # aceita duas sessões do diskpart ao mesmo tempo (0x8004255C no run
+  # 46309460908, com vhd_test e vhd_copy_test anexando juntos). Na CI rodam
+  # num passo próprio, um arquivo por vez (dart test -t vhd -j 1).
+  vhd:
+    timeout: 5x

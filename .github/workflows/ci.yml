@@ -75,14 +75,21 @@ jobs:
       - name: Core — análise
         working-directory: packages/fotoatlas_core
         run: dart analyze --fatal-infos
-      - name: Core — testes (inclui falha por kill e VHD)
+      - name: Core — testes (inclui falha por kill)
+        working-directory: packages/fotoatlas_core
+        env:
+          # Testes com ExifTool/ffprobe reais não podem ser pulados na CI.
+          FOTOATLAS_REQUIRE_TOOLS: "1"
+        run: dart test -x perf -x disco_pesado -x vhd --reporter expanded
+      # Discos reais (VHD): um arquivo de teste por vez, porque o serviço de
+      # discos do Windows não aceita dois diskpart juntos (ver dart_test.yaml).
+      - name: Core — discos reais (VHD NTFS e FAT32, um por vez)
         working-directory: packages/fotoatlas_core
         env:
           # Runners do GitHub são administradores: VHD com troca de letra (NTFS e FAT32).
           FOTOATLAS_VHD_TESTS: "1"
-          # Testes com ExifTool/ffprobe reais não podem ser pulados na CI.
           FOTOATLAS_REQUIRE_TOOLS: "1"
-        run: dart test -x perf -x disco_pesado --reporter expanded
+        run: dart test -t vhd -x disco_pesado -j 1 --reporter expanded
       # Sozinho: gerar 50 mil arquivos satura o disco do runner e atrasava os
       # outros testes (gravações com synchronous=FULL) até o limite de 30 s.
       - name: Core — testes de desempenho (50 mil e 100 mil arquivos)

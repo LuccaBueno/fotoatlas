@@ -1,4 +1,4 @@
-@Tags(['integration'])
+@Tags(['integration', 'vhd'])
 library;
 
 import 'dart:io';
