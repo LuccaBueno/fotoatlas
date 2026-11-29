@@ -17,6 +17,13 @@ final _summaryProvider = FutureProvider.autoDispose.family<SelectionSummary, Set
   return ref.watch(libraryBackendProvider).summarize(ids);
 });
 
+/// "cada um já tem cópia conferida em outro lugar" (ou quantos têm). O número
+/// de arquivos da barra é o que a cópia leva; as cópias que já existem ficam
+/// só nesta frase.
+String selectionCopiesNote(SelectionSummary s) => s.withVerifiedCopy >= s.items
+    ? (s.items == 1 ? 'já tem cópia conferida em outro lugar' : 'cada um já tem cópia conferida em outro lugar')
+    : '${plural(s.withVerifiedCopy, 'já tem', 'já têm')} cópia conferida em outro lugar';
+
 /// Barra fixa da seleção: "523 itens · 4,2 GB · 612 arquivos" + situação de
 /// backup e ações em massa (spec §3.1/§10).
 class SelectionBar extends ConsumerWidget {
@@ -49,6 +56,12 @@ class SelectionBar extends ConsumerWidget {
               key: const ValueKey('selection-summary'),
               style: theme.textTheme.titleSmall,
             ),
+            if (summary != null && summary.withVerifiedCopy > 0)
+              Text(
+                selectionCopiesNote(summary),
+                key: const ValueKey('selection-copies'),
+                style: theme.textTheme.bodySmall,
+              ),
             if (summary != null)
               for (final s in [BackupState.single, BackupState.verified, BackupState.independent])
                 if ((summary.backup[s] ?? 0) > 0) BackupStateBadge(s, count: summary.backup[s]),

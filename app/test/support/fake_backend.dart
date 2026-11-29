@@ -14,6 +14,9 @@ class FakeBackend implements AppBackend {
   final _progress = StreamController<ScanProgress>.broadcast();
   final calls = <String>[];
   List<(VolumeInfo, String?)> fakeDrives = const [];
+
+  /// Prévias confirmadas (a cópia usa exatamente a prévia mostrada).
+  final List<CopyPreview> started = [];
   Map<String, List<String>> liveFolders = const {};
   Map<String, FolderStats> stats = const {};
   List<(DeviceInfo, String?)> fakeDevices = const [];
@@ -219,6 +222,7 @@ class FakeBackend implements AppBackend {
 
   @override
   Future<String> startCopy(CopyPreview preview) async {
+    started.add(preview);
     calls.add('start-copy:${preview.items.length}');
     return 'op${++_copies}';
   }
@@ -240,6 +244,15 @@ class FakeBackend implements AppBackend {
 
   @override
   Future<void> resumeCopy(String operationId) async => calls.add('resume-copy:$operationId');
+
+  /// Resposta do "Continuar" (os testes trocam).
+  ResumeOutcome Function(String operationId) resumeOutcome = (_) => const ResumeOutcome(ResumeResult.running);
+
+  @override
+  Future<ResumeOutcome> resumeCopyAndReport(String operationId) async {
+    calls.add('resume-copy:$operationId');
+    return resumeOutcome(operationId);
+  }
 
   @override
   Future<void> cancelCopy(String operationId) async => calls.add('cancel-copy:$operationId');

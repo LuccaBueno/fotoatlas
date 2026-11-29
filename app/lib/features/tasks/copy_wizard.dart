@@ -63,6 +63,7 @@ class _CopyWizardState extends ConsumerState<CopyWizard> {
   late final TextEditingController _folder = TextEditingController(text: widget.destFolder.replaceAll('/', r'\'));
   String _template = FolderTemplate.byMonth.pattern;
   ConflictPolicy _conflict = ConflictPolicy.suffix;
+  bool _skipAlready = true;
   CopyPreview? _preview;
   Object? _error;
   bool _loading = true;
@@ -124,6 +125,7 @@ class _CopyWizardState extends ConsumerState<CopyWizard> {
               destFolder: _folder.text.trim().replaceAll(r'\', '/'),
               template: _template,
               conflict: _conflict,
+              skipAlreadyInDest: _skipAlready,
               preferSourceIds: widget.preferSourceIds,
               origin: widget.origin,
             ),
@@ -315,6 +317,10 @@ class _CopyWizardState extends ConsumerState<CopyWizard> {
                     preview: preview,
                     otherTargets: targets.where((s) => s.id != _dest).length,
                     onAddDevice: _addDestination,
+                    onSkipAlreadyChanged: (v) {
+                      setState(() => _skipAlready = v);
+                      _refresh();
+                    },
                   ),
                 ),
             ],
@@ -338,10 +344,32 @@ class _CopyWizardState extends ConsumerState<CopyWizard> {
   }
 }
 
+/// "2 itens já têm cópia conferida em: Destino agrupadas" (só aviso: a
+/// cópia continua permitida).
+String elsewhereLine(List<ElsewhereCopies> list) {
+  if (list.length == 1) {
+    final e = list.single;
+    return '${plural(e.items, 'item já tem', 'itens já têm')} cópia conferida em: ${e.sourceName}. '
+        'Copiar de novo dá mais uma cópia em outro lugar.';
+  }
+  return 'Alguns itens já têm cópia conferida em: '
+      '${list.map((e) => '${e.sourceName} (${formatInt(e.items)})').join(', ')}. '
+      'Copiar de novo dá mais uma cópia em outro lugar.';
+}
+
 /// O que vai acontecer, em frases simples.
 class CopyPreviewView extends StatelessWidget {
-  const CopyPreviewView({super.key, required this.preview, this.otherTargets = 0, this.onAddDevice});
+  const CopyPreviewView({
+    super.key,
+    required this.preview,
+    this.otherTargets = 0,
+    this.onAddDevice,
+    this.onSkipAlreadyChanged,
+  });
   final CopyPreview preview;
+
+  /// "Pular os que já têm cópia neste destino" (sem: a opção não aparece).
+  final ValueChanged<bool>? onSkipAlreadyChanged;
 
   /// Outros discos conectados que podem ser destino (para sugerir o próximo passo).
   final int otherTargets;
@@ -383,12 +411,44 @@ class CopyPreviewView extends StatelessWidget {
                     '"${p.destName}".',
           key: const ValueKey('copy-summary'),
         ),
+        if (p.destDisplay != null && p.items.isNotEmpty)
+          line(Icons.folder_outlined, 'Para: ${p.destDisplay}', key: const ValueKey('copy-dest-full')),
+        if (p.foldersToCreate.isNotEmpty)
+          line(
+            Icons.create_new_folder_outlined,
+            '${plural(p.foldersToCreate.length, 'pasta nova vai', 'pastas novas vão')} ser '
+            '${p.foldersToCreate.length == 1 ? 'criada' : 'criadas'}: '
+            '${p.foldersToCreate.take(4).map((f) => f.replaceAll('/', r'\')).join(', ')}'
+            '${p.foldersToCreate.length > 4 ? ' e mais ${p.foldersToCreate.length - 4}' : ''}.',
+            key: const ValueKey('copy-new-folders'),
+          ),
         if (p.alreadyThere > 0)
           line(
             Icons.check_circle_outline,
-            '${plural(p.alreadyThere, 'item já está', 'itens já estão')} em "${p.destName}" '
-            '(mesmo conteúdo, talvez com outro nome): não serão copiados de novo.',
+            p.request.skipAlreadyInDest
+                ? '${plural(p.alreadyThere, 'item já está', 'itens já estão')} em "${p.destName}" '
+                      '(mesmo conteúdo, talvez com outro nome): não serão copiados de novo.'
+                : '${plural(p.alreadyThere, 'item já está', 'itens já estão')} em "${p.destName}": '
+                      '${p.alreadyThere == 1 ? 'vai ganhar' : 'vão ganhar'} mais uma cópia na pasta escolhida.',
             color: colors.verified,
+            key: const ValueKey('copy-already'),
+          ),
+        if (p.alreadyThere > 0 && onSkipAlreadyChanged != null)
+          CheckboxListTile(
+            key: const ValueKey('copy-skip-already'),
+            dense: true,
+            contentPadding: const EdgeInsets.only(left: 18),
+            controlAffinity: ListTileControlAffinity.leading,
+            value: p.request.skipAlreadyInDest,
+            onChanged: (v) => onSkipAlreadyChanged!(v ?? true),
+            title: const Text('Pular os que já têm cópia neste destino'),
+          ),
+        if (p.copiesElsewhere.isNotEmpty)
+          line(
+            Icons.verified_outlined,
+            elsewhereLine(p.copiesElsewhere),
+            color: colors.verified,
+            key: const ValueKey('copy-elsewhere'),
           ),
         if (p.items.isEmpty && p.alreadyThere > 0 && p.unavailable.isEmpty && p.tooLargeForFat32.isEmpty) ...[
           line(

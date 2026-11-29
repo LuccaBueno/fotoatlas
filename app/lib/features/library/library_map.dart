@@ -96,26 +96,46 @@ class LibraryMapViewState extends ConsumerState<LibraryMapView> {
       _setCamera(0.5, 0.5, _fitWorld(1, 1));
       return;
     }
-    var x0 = 1.0, x1 = 0.0, y0 = 1.0, y1 = 0.0;
+    var y0 = 1.0, y1 = 0.0;
+    final xs = <double>[];
     for (var i = 0; i < pts.length; i++) {
-      final x = mercatorX(normalizeLon(pts.lon[i])), y = mercatorY(pts.lat[i]);
-      x0 = math.min(x0, x);
-      x1 = math.max(x1, x);
+      xs.add(mercatorX(normalizeLon(pts.lon[i])));
+      final y = mercatorY(pts.lat[i]);
       y0 = math.min(y0, y);
       y1 = math.max(y1, y);
     }
+    // Na horizontal, o caminho mais curto: o mundo abre no maior vão sem
+    // fotos (Japão + Fiji → centro no Pacífico, não na Europa).
+    final (x0, x1) = mapSpanX(xs);
     _fitBox(x0, y0, x1, y1);
   }
 
   void _fitBox(double x0, double y0, double x1, double y1) {
     final w = math.max(x1 - x0, 1e-6), h = math.max(y1 - y0, 1e-6);
-    // Um ponto só (ou muito perto): aproxima até o nível de uma cidade.
-    final world = math.min(_fitWorld(w * 1.3, h * 1.3), 256.0 * (1 << 12));
+    // Folga para as bolhas inteiras (nenhuma cortada na borda). Um ponto só
+    // (ou muito perto): aproxima até o nível de uma cidade.
+    final pad = mapEdgeMargin * 2;
+    final fit = math.min((_size.width - pad) / (w * 1.15), (_size.height - 60 - pad) / (h * 1.15));
+    final world = math.min(fit.clamp(minWorld, _maxWorld), 256.0 * (1 << 12));
     _setCamera((x0 + x1) / 2, (y0 + y1) / 2, world);
   }
 
-  /// O mais afastado possível: o mundo uma vez só, preenchendo a largura.
-  double get minWorld => math.max(_minWorld, _size.width);
+  /// O mais afastado possível: o mundo uma vez só, quase na largura toda. A
+  /// folga dos lados ([mapEdgeMargin]) cabe a maior bolha: um ponto na
+  /// emenda (como Fiji, na linha de data) nunca fica cortado na borda.
+  double get minWorld => math.max(_minWorld, _size.width - 2 * mapEdgeMargin);
+
+  /// Longitude do centro da tela (para os testes).
+  @visibleForTesting
+  double get centerLon => normalizeLon(mercatorLon(_cx));
+
+  /// Faixa onde o mapa é desenhado: no máximo um mundo de largura, no meio
+  /// da área. Arrastar para os lados gira o mundo dentro dela (sem fim), sem
+  /// nunca repetir um continente.
+  Rect get _strip {
+    final w = math.min(_size.width, _world);
+    return Rect.fromLTWH((_size.width - w) / 2, 0, w, _size.height);
+  }
 
   /// Tamanho atual do mundo em pixels (para os testes).
   @visibleForTesting
@@ -125,8 +145,8 @@ class LibraryMapViewState extends ConsumerState<LibraryMapView> {
 
   void _setCamera(double cx, double cy, double world) {
     _world = world.clamp(minWorld, _maxWorld);
-    // No mais afastado o mundo fica inteiro, uma vez só (sem a emenda no meio).
-    _cx = _world <= _size.width + 0.5 ? 0.5 : cx - cx.floorToDouble();
+    // Na horizontal o mundo dá a volta (arrastar sem fim, em qualquer zoom).
+    _cx = cx - cx.floorToDouble();
     final half = _size.height / 2 / _world;
     _cy = half >= 0.5 ? 0.5 : cy.clamp(half, 1 - half);
   }
@@ -147,9 +167,11 @@ class LibraryMapViewState extends ConsumerState<LibraryMapView> {
   /// Área visível no formato do filtro.
   List<double> get _visibleArea {
     final o = _origin;
+    // Só a faixa desenhada (no zoom mínimo, o mundo inteiro).
+    final half = _strip.width / 2 / _world;
     return mapAreaValues(
-      west: mercatorLon(-o.dx / _world),
-      east: mercatorLon((_size.width - o.dx) / _world),
+      west: mercatorLon(_cx - half),
+      east: mercatorLon(_cx + half),
       south: mercatorLat(math.min(1, (_size.height - o.dy) / _world)),
       north: mercatorLat(math.max(0, -o.dy / _world)),
     );
@@ -241,7 +263,8 @@ class LibraryMapViewState extends ConsumerState<LibraryMapView> {
           // Cada grupo aparece uma vez só: na volta do mundo mais perto do centro da tela.
           final copy = (_cx - c.x).roundToDouble();
           final p = Offset(o.dx + (c.x + copy) * _world, o.dy + c.y * _world);
-          if (p.dx < -40 || p.dy < -40 || p.dx > size.width + 40 || p.dy > size.height + 40) continue;
+          final strip = _strip;
+          if (p.dx < strip.left - 40 || p.dy < -40 || p.dx > strip.right + 40 || p.dy > size.height + 40) continue;
           final r = mapBubbleRadius(c.count);
           bubbles.add(
             Positioned(
@@ -286,6 +309,7 @@ class LibraryMapViewState extends ConsumerState<LibraryMapView> {
                         paths: _paths,
                         origin: o,
                         world: _world,
+                        strip: _strip,
                         tiles: tiles,
                         images: _tiles,
                         scheme: theme.colorScheme,
@@ -489,6 +513,7 @@ class _MapPainter extends CustomPainter {
     required this.paths,
     required this.origin,
     required this.world,
+    required this.strip,
     required this.tiles,
     required this.images,
     required this.scheme,
@@ -496,6 +521,9 @@ class _MapPainter extends CustomPainter {
   final _ShapePaths? paths;
   final Offset origin;
   final double world;
+
+  /// Faixa do mundo (fora dela, no zoom mínimo, só o fundo: nada repetido).
+  final Rect strip;
   final _TileGrid? tiles;
   final Map<String, ui.Image> images;
   final ColorScheme scheme;
@@ -509,7 +537,9 @@ class _MapPainter extends CustomPainter {
     // Nada sai da área do mapa (nem por cima da barra lateral ou dos filtros).
     canvas
       ..clipRect(Offset.zero & size)
-      ..drawRect(Offset.zero & size, Paint()..color = ocean);
+      ..drawRect(Offset.zero & size, Paint()..color = scheme.surfaceContainerHighest)
+      ..clipRect(strip)
+      ..drawRect(strip, Paint()..color = ocean);
 
     // Contornos sempre por baixo: sem internet (ou sem a imagem ainda) o mapa não fica em branco.
     final p = paths;

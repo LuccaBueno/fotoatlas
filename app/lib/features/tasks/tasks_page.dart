@@ -9,6 +9,7 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../l10n/format.dart';
 import '../../l10n/strings.dart';
+import '../../widgets/resume_feedback.dart';
 import '../dedupe/dedupe_task_card.dart';
 import '../integrity/integrity_ui.dart';
 import '../reorg/reorg_card.dart';
@@ -194,7 +195,9 @@ class _OperationCardState extends ConsumerState<OperationCard> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  o.pauseReason!,
+                  o.pausedAt == null
+                      ? o.pauseReason!
+                      : '${o.pauseReason!} (última tentativa: ${formatClock(o.pausedAt!)})',
                   key: ValueKey('op-reason-${o.id}'),
                   style: TextStyle(color: colors.attention),
                 ),
@@ -219,7 +222,7 @@ class _OperationCardState extends ConsumerState<OperationCard> {
                 if (o.status == OpStatus.paused || (o.status == OpStatus.needsAttention && o.remaining > 0))
                   FilledButton.icon(
                     key: ValueKey('op-resume-${o.id}'),
-                    onPressed: () => backend.resumeCopy(o.id),
+                    onPressed: () => resumeCopyWithFeedback(context, ref, o.id),
                     icon: const Icon(Icons.play_arrow),
                     label: const Text('Continuar'),
                   ),
@@ -372,8 +375,12 @@ class _Details extends ConsumerWidget {
             const Divider(),
             if (problems.isEmpty && notCopied.isEmpty)
               Text(
+                key: const ValueKey('op-details-summary'),
                 done == op.totalItems
                     ? 'Todos os arquivos foram copiados e conferidos (ou já estavam no destino).'
+                    : op.status == OpStatus.paused && op.pauseReason != null
+                    // Pausada por um motivo: dizer "nenhum problema" confundia.
+                    ? 'Nenhum arquivo deu erro, mas a cópia está parada: ${op.pauseReason}'
                     : 'Nenhum problema até agora.',
               ),
             if (problems.isNotEmpty) heading('Esperando a sua decisão', const ValueKey('op-problems-heading')),

@@ -185,6 +185,22 @@ void main() {
       findsOneWidget,
       reason: 'sem metadados lidos',
     );
+    // Pasta que não existe, em vários níveis (beta.10): a prévia mostra o
+    // caminho completo e as pastas novas; a cópia cria tudo.
+    await tester.enterText(find.byKey(const ValueKey('copy-folder')), r'Novas\2026\Viagem');
+    final newFolders = find.byKey(const ValueKey('copy-new-folders'));
+    String shown() => newFolders.evaluate().isEmpty
+        ? ''
+        : tester.widget<Text>(find.descendant(of: newFolders, matching: find.byType(Text))).data!;
+    for (var i = 0; i < 50 && !shown().contains('Novas'); i++) {
+      await tester.pump(const Duration(milliseconds: 500)); // o atraso do digitar
+      await settle();
+    }
+    expect(
+      tester.widget<Text>(find.descendant(of: newFolders, matching: find.byType(Text))).data,
+      contains(r'Novas\2026\Viagem\Sem data confirmada'),
+    );
+    expect(find.textContaining(r'Para: E:\Backup\Novas\2026\Viagem'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('copy-confirm')));
     await settle();
     // Deixa a animação de fechar o assistente terminar (a barreira dele bloqueia toques).
@@ -200,8 +216,126 @@ void main() {
       await settle();
     }
     expect(done, findsOneWidget);
-    final copied = File(p.join(temp.path, 'vol', 'Backup', 'Sem data confirmada', 'IMG_2.jpg'));
+    final copied = File(
+      p.join(temp.path, 'vol', 'Backup', 'Novas', '2026', 'Viagem', 'Sem data confirmada', 'IMG_2.jpg'),
+    );
     expect(await tester.runAsync(copied.readAsBytes), List.filled(400, 2));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('app com o core real: "Copiar para…" da Biblioteca para uma pasta que não existe (vários níveis)', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1400, 1100)
+      ..devicePixelRatio = 1;
+    final temp = (await tester.runAsync(() => Directory.systemTemp.createTemp('fotoatlas_app_test_')))!;
+    FotoAtlasCore? opened;
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+      await tester.runAsync(() async {
+        await opened?.close();
+        await deleteTestDir(temp);
+      });
+    });
+    late FotoAtlasCore core;
+    late Directory volumeDir;
+    late int photo;
+    await tester.runAsync(() async {
+      volumeDir = Directory(p.join(temp.path, 'vol'))..createSync();
+      File(p.join(volumeDir.path, 'Fotos', 'IMG_1.jpg'))
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(List.filled(500, 7));
+      Directory(p.join(volumeDir.path, 'Backup')).createSync();
+      final fake = _OneVolume(volumeDir.path);
+      core = opened = await FotoAtlasCore.open(
+        paths: CorePaths(dataDir: p.join(temp.path, 'home'), localDir: p.join(temp.path, 'local')),
+        volumes: fake,
+        pathResolver: fake,
+        useHelper: false,
+      );
+      for (final name in ['Fotos', 'Backup']) {
+        final id = (await core.sources.addPath(p.join(volumeDir.path, name))).sourceId;
+        await core.scans.wait(await core.scans.start(id));
+      }
+      await core.hashes.start();
+      await core.hashes.waitIdle();
+      photo =
+          (await core.catalog.db
+                  .customSelect("SELECT content_id FROM file_instances WHERE name = 'IMG_1.jpg'")
+                  .getSingle())
+              .read<int>('content_id');
+    });
+    Future<void> settle() async {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+    }
+
+    Future<void> until(Finder f) async {
+      for (var i = 0; i < 50 && f.evaluate().isEmpty; i++) {
+        await settle();
+      }
+      expect(f, findsWidgets);
+    }
+
+    await tester.pumpWidget(FotoAtlasApp(firstRunGuide: false, openCore: () async => core));
+    await until(find.text('Biblioteca'));
+    await tester.tap(find.text('Biblioteca').first);
+    final tile = find.byKey(ValueKey('tile-$photo'));
+    await until(tile);
+    await tester.tap(tile);
+    await settle();
+    await tester.tap(find.byKey(const ValueKey('library-copy')));
+    await until(find.byKey(const ValueKey('copy-wizard')));
+    await tester.tap(find.byKey(const ValueKey('copy-dest')));
+    await settle();
+    await tester.tap(find.textContaining(r'E:\Backup').last);
+    await settle();
+    await tester.enterText(find.byKey(const ValueKey('copy-folder')), r'Trilhas\Serra da Mantiqueira\Dia 1');
+    final newFolders = find.byKey(const ValueKey('copy-new-folders'));
+    String shown() => newFolders.evaluate().isEmpty
+        ? ''
+        : tester.widget<Text>(find.descendant(of: newFolders, matching: find.byType(Text))).data!;
+    for (var i = 0; i < 50 && !shown().contains('Trilhas'); i++) {
+      await tester.pump(const Duration(milliseconds: 500)); // o atraso do digitar
+      await settle();
+    }
+    final text = tester.widget<Text>(find.descendant(of: newFolders, matching: find.byType(Text))).data!;
+    expect(text, contains(r'Trilhas, Trilhas\Serra da Mantiqueira'));
+    expect(find.textContaining(r'Para: E:\Backup\Trilhas\Serra da Mantiqueira\Dia 1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('copy-confirm')));
+    await settle();
+
+    // A cópia termina (vista em Tarefas, como a pessoa veria) e o arquivo está
+    // dentro das pastas novas, conferido. A cópia começou pelo toque: os
+    // passos dela andam com o relógio do teste (ler o catálogo daqui, em tempo
+    // real, esperaria a trava dela para sempre).
+    await tester.pump(const Duration(seconds: 1)); // o assistente termina de fechar
+    final goToTasks = find.text('Ver em Tarefas');
+    for (var i = 0; i < 20 && goToTasks.evaluate().isEmpty; i++) {
+      await settle();
+    }
+    await tester.pump(const Duration(seconds: 1)); // a faixa termina de entrar na tela
+    await tester.tap(goToTasks);
+    final done = find.textContaining('Concluída — tudo conferido');
+    for (var i = 0; i < 100 && done.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+      await settle();
+    }
+    expect(done, findsOneWidget);
+    final copied = await tester.runAsync(
+      () async => [
+        for (final f in Directory(
+          p.join(volumeDir.path, 'Backup', 'Trilhas', 'Serra da Mantiqueira', 'Dia 1'),
+        ).listSync(recursive: true).whereType<File>())
+          f,
+      ],
+    );
+    expect(copied, hasLength(1));
+    expect(await tester.runAsync(copied!.single.readAsBytes), List.filled(500, 7));
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

@@ -207,7 +207,14 @@ void main() {
     await _until(tester, () => noBackup.evaluate().isEmpty);
     expect(noBackup, findsNothing, reason: 'antes: o "sem backup" continuava depois da cópia');
     expect(find.text('4 arquivos com cópia conferida'), findsOneWidget);
-    expect(text(), endsWith(' · 8 arquivos'));
+    // 5 (beta.10): continua "4 arquivos", o que o "Copiar para…" leva (a
+    // beta.9 dizia 8: os 4 da origem + as 4 cópias), e as cópias que já
+    // existem viram uma frase à parte.
+    expect(text(), endsWith(' · 4 arquivos'));
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('selection-copies'))).data,
+      'cada um já tem cópia conferida em outro lugar',
+    );
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

@@ -44,24 +44,29 @@ String similarFilterHint(SimilarLevel level) => switch (level) {
         'Ex.: duas fotos da mesma praia tiradas de lugares diferentes.',
 };
 
-/// A foto de maior qualidade do grupo: maior resolução e, no empate, o
-/// maior arquivo. Nulo quando não há como saber ou todas são iguais nisso.
-/// Só informa: nenhuma foto é alterada.
+/// A foto de maior qualidade do grupo: maior resolução. No empate, a
+/// original da câmera ganha da cópia editada (pelo nome, [looksEdited]); o
+/// tamanho do arquivo só desempata entre as originais (um arquivo editado
+/// costuma ficar maior sem ter mais qualidade). Nulo quando não há como
+/// saber ou continua empatado. Só informa: nenhuma foto é alterada.
 int? bestQualityId(Map<int, LibraryItem?> items) {
-  (int, int, int)? best;
-  var tie = false;
-  for (final MapEntry(key: id, value: item) in items.entries) {
-    if (item == null) return null;
-    final pixels = (item.width ?? 0) * (item.height ?? 0);
-    final b = best;
-    if (b == null || pixels > b.$2 || (pixels == b.$2 && item.sizeBytes > b.$3)) {
-      tie = false;
-      best = (id, pixels, item.sizeBytes);
-    } else if (pixels == b.$2 && item.sizeBytes == b.$3) {
-      tie = true;
-    }
-  }
-  return tie || items.length < 2 ? null : best?.$1;
+  if (items.length < 2 || items.values.any((i) => i == null)) return null;
+  int pixels(LibraryItem i) => (i.width ?? 0) * (i.height ?? 0);
+  final most = items.values.map((i) => pixels(i!)).reduce((a, b) => a > b ? a : b);
+  final top = [
+    for (final MapEntry(key: id, value: item) in items.entries)
+      if (pixels(item!) == most) (id, item),
+  ];
+  if (top.length == 1) return top.single.$1;
+  final originals = [
+    for (final t in top)
+      if (!looksEdited(t.$2.name)) t,
+  ];
+  if (originals.length == 1) return originals.single.$1;
+  if (originals.isEmpty) return null;
+  final biggest = originals.map((t) => t.$2.sizeBytes).reduce((a, b) => a > b ? a : b);
+  final winners = originals.where((t) => t.$2.sizeBytes == biggest).toList();
+  return winners.length == 1 ? winners.single.$1 : null;
 }
 
 IconData similarLevelIcon(SimilarLevel level) => switch (level) {
@@ -452,11 +457,25 @@ class _SimilarCompareDialogState extends ConsumerState<SimilarCompareDialog> {
     // escondido atrás do diálogo); quando ela fecha, vai para a tela.
     final messenger = closing ? ScaffoldMessenger.of(context) : _messenger.currentState!;
     if (closing) Navigator.pop(context);
+    Future<void> undo() async {
+      await backend.undoDismiss(pairs);
+      // A janela aberta volta a mostrar a foto, no lugar de antes (o selo
+      // "Maior qualidade" é recalculado no build).
+      if (!mounted || closing) return;
+      setState(() {
+        final back = {..._ids, id};
+        _ids = [
+          for (final c in widget.group.contentIds)
+            if (back.contains(c)) c,
+        ];
+      });
+    }
+
     messenger.showSnackBar(
       SnackBar(
         key: const ValueKey('similar-removed'),
         content: const Text('A foto saiu do grupo. Nenhuma foto foi alterada.'),
-        action: SnackBarAction(label: 'Desfazer', onPressed: () => backend.undoDismiss(pairs)),
+        action: SnackBarAction(label: 'Desfazer', onPressed: undo),
         duration: const Duration(seconds: 10),
         persist: false,
       ),
@@ -658,7 +677,9 @@ class _ComparedPhoto extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Tooltip(
-                    message: 'Maior resolução deste grupo (no empate, o maior arquivo). Nenhuma foto é alterada.',
+                    message:
+                        'Maior resolução deste grupo (no empate, a original da câmera em vez da editada e, entre '
+                        'originais, o maior arquivo). Nenhuma foto é alterada.',
                     child: Chip(
                       key: ValueKey('similar-best-$contentId'),
                       avatar: const Icon(Icons.high_quality_outlined, size: 18),

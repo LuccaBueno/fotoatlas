@@ -243,6 +243,24 @@ void main() {
     await tester.tap(undo);
     await _until(tester, () => find.byKey(const ValueKey('similar-removed')).evaluate().isEmpty);
     expect(await tester.runAsync(() async => (await core.similar.overview()).dismissedPairs), 0);
+    // 3 (beta.10). A janela aberta mostra a foto de volta na hora (antes
+    // continuava com 2 até fechar e abrir).
+    await _until(tester, () => find.text('Tirar do grupo').evaluate().length == 3);
+    expect(find.text('Tirar do grupo'), findsNWidgets(3));
+    expect(find.byKey(ValueKey('similar-photo-${ids['praia_ruim.jpg']}')), findsOneWidget);
+
+    // Tirar a de maior qualidade: o selo vai para outra; Desfazer: volta para ela.
+    await tester.tap(find.byKey(ValueKey('similar-remove-${ids['praia.jpg']}')));
+    await _until(tester, () => find.text('Tirar do grupo').evaluate().length == 2);
+    expect(find.byKey(ValueKey('similar-best-${ids['praia.jpg']}')), findsNothing);
+    await _until(tester, () => find.byKey(const ValueKey('similar-removed')).evaluate().isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(
+      find.descendant(of: find.byKey(const ValueKey('similar-removed')), matching: find.text('Desfazer')),
+    );
+    await _until(tester, () => find.text('Tirar do grupo').evaluate().length == 3);
+    expect(find.byKey(ValueKey('similar-best-${ids['praia.jpg']}')), findsOneWidget, reason: 'selo recalculado');
+    expect(await tester.runAsync(() async => (await core.similar.overview()).dismissedPairs), 0);
 
     // "Não são parecidas" na comparação: ela fecha e o aviso aparece na tela, clicável.
     await tester.tap(find.byKey(const ValueKey('similar-compare-dismiss')));
@@ -284,5 +302,29 @@ void main() {
     expect(bestQualityId({1: item(1, 480, 360, 100), 2: item(2, 480, 360, 100)}), isNull, reason: 'iguais');
     expect(bestQualityId({1: item(1, 480, 360, 100), 2: null}), isNull, reason: 'faltam os dados de uma');
     expect(bestQualityId({1: item(1, 480, 360, 100)}), isNull, reason: 'uma foto só');
+  });
+
+  test('"Maior qualidade" no empate de resolução: a original da câmera, não a editada', () {
+    LibraryItem item(int id, String name, int bytes, {int w = 480}) => LibraryItem(
+      contentId: id,
+      name: name,
+      ext: 'jpg',
+      mediaType: 'photo',
+      sizeBytes: bytes,
+      copies: 1,
+      backup: BackupState.single,
+      width: w,
+      height: 360,
+    );
+    // O caso da demonstração: a editada é maior (14,8 KB) que a original (14,0 KB).
+    final original = item(1, 'IMG_0101.jpg', 14000), edited = item(2, 'IMG_0101_editada.jpg', 14800);
+    expect(bestQualityId({1: original, 2: edited}), 1);
+    expect(bestQualityId({2: edited, 1: original}), 1, reason: 'a ordem não importa');
+    expect(bestQualityId({1: original, 2: item(2, 'IMG_E0101.JPG', 20000)}), 1, reason: 'editada do iPhone');
+    // Mais resolução continua ganhando, mesmo editada.
+    expect(bestQualityId({1: original, 2: item(2, 'IMG_0101_editada.jpg', 9000, w: 960)}), 2);
+    // Entre originais, o tamanho desempata; entre editadas, não.
+    expect(bestQualityId({1: original, 2: edited, 3: item(3, 'IMG_0102.jpg', 15000)}), 3);
+    expect(bestQualityId({2: edited, 3: item(3, 'IMG_0102-edited.jpg', 20000)}), isNull);
   });
 }

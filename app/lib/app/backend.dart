@@ -73,6 +73,10 @@ abstract interface class AppBackend {
   CopyProgress? get currentCopy;
   Future<void> pauseCopy(String operationId);
   Future<void> resumeCopy(String operationId);
+
+  /// "Continuar" com resposta: o que aconteceu (pausou de novo e por quê,
+  /// copiando, na fila ou terminada).
+  Future<ResumeOutcome> resumeCopyAndReport(String operationId);
   Future<void> cancelCopy(String operationId);
   Future<int> retryFailedCopies(String operationId);
   Future<void> resolveConflict(int itemId, {required bool rename});
@@ -297,6 +301,9 @@ class CoreBackend implements AppBackend {
 
   @override
   Future<void> resumeCopy(String operationId) => core.copies.resume(operationId);
+
+  @override
+  Future<ResumeOutcome> resumeCopyAndReport(String operationId) => core.copies.resumeAndReport(operationId);
 
   @override
   Future<void> cancelCopy(String operationId) => core.copies.cancel(operationId);

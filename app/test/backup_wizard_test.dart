@@ -260,7 +260,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Vou copiar 2 fotos e vídeos (2,0 KB) de "Pixel 7" para "HD Fotos › Backup do celular"'),
+      find.textContaining(
+        r'Vou copiar 2 fotos e vídeos (2,0 KB) de "Pixel 7" para E:\Backup do celular (HD "HD Fotos")',
+      ),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const ValueKey('backup-next')));
@@ -355,7 +357,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.textContaining('Vou copiar 3 fotos e vídeos (2,9 KB) para o HD "HD Fotos"'), findsOneWidget);
-    expect(find.textContaining('"Pictures" → "HD Fotos › Backup do PC – Pictures": 1 arquivo'), findsOneWidget);
+    expect(find.textContaining(r'"Pictures" → E:\Backup do PC – Pictures: 1 arquivo'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('backup-next')));
     await tester.pump();
     await tester.pump();
@@ -425,15 +427,296 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pb-hd-hd')));
     await tester.pump();
-    expect(find.textContaining(r'"E:\Fotos antigas" fica dentro do HD de destino "HD Fotos"'), findsOneWidget);
+    // A pasta sai das origens e mostra o motivo nela mesma (antes: marcada, com o erro no rodapé).
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey(r'pb-origin-dir:E:\Fotos antigas')),
+        matching: find.textContaining(r'"E:\Fotos antigas" fica dentro do HD de destino "HD Fotos"'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.widget<ListTile>(find.byKey(const ValueKey(r'pb-origin-dir:E:\Fotos antigas'))).enabled, isFalse);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
 
-    // O próprio HD como origem também não.
-    await tester.tap(find.byKey(const ValueKey(r'pb-origin-dir:E:\Fotos antigas')));
-    await tester.tap(find.byKey(const ValueKey('pb-origin-hd')));
+    // O próprio HD como origem também não: desligado, "é o destino".
+    final hdAsOrigin = find.byKey(const ValueKey('pb-origin-hd'));
+    expect(tester.widget<ListTile>(hdAsOrigin).enabled, isFalse);
+    expect(find.descendant(of: hdAsOrigin, matching: find.textContaining('é o destino')), findsOneWidget);
+    await tester.tap(hdAsOrigin);
     await tester.pump();
-    expect(find.text('"HD Fotos" é o próprio HD de destino. Escolha outra origem ou outro HD.'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
     expect(backend.calls.where((c) => c.startsWith('add')), isEmpty);
+  });
+
+  testWidgets('passo 1: o HD de destino sai das origens, o disco do Windows não é destino e, como origem, avisa', (
+    tester,
+  ) async {
+    const lucca = SourceView(
+      id: 'lucca',
+      name: 'LuccaHD',
+      kind: 'external_hd',
+      rootRelPath: '',
+      state: SourceState.connected,
+      mountPath: r'E:\',
+      freeBytes: 1 << 40,
+    );
+    const hd2 = SourceView(
+      id: 'hd2',
+      name: 'HD2',
+      kind: 'external_hd',
+      rootRelPath: '',
+      state: SourceState.connected,
+      mountPath: r'F:\',
+      freeBytes: 1 << 40,
+    );
+    final windows = SourceView(
+      id: 'c',
+      name: 'Disco local',
+      kind: 'internal',
+      rootRelPath: '',
+      state: SourceState.connected,
+      mountPath: systemDrive,
+    );
+    const pasta = SourceView(
+      id: 'tb',
+      name: 'tem backup',
+      kind: 'folder',
+      rootRelPath: 'Users/Teste/Desktop/tem backup',
+      state: SourceState.connected,
+      mountPath: r'C:\',
+    );
+    final backend = FakeBackend([lucca, hd2, windows, pasta]);
+    await tester.pumpWidget(_app(backend, pick: () async => systemDrive));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-backup')));
+    await tester.pumpAndSettle();
+    ListTile tile(String key) => tester.widget<ListTile>(find.byKey(ValueKey(key)));
+    bool checked(String key) =>
+        (tester.widget<Icon>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Icon)).first)).icon ==
+        Icons.check_box;
+
+    // Nada vem marcado como origem.
+    for (final id in ['lucca', 'hd2', 'c', 'tb']) {
+      expect(checked('pb-origin-$id'), isFalse, reason: id);
+    }
+    // O disco do Windows não é opção de destino, e diz por quê.
+    expect(find.byKey(const ValueKey('pb-hd-c')), findsNothing);
+    expect(find.byKey(const ValueKey('pb-no-system-dest')), findsOneWidget);
+    // Como origem, avisa que lê o disco inteiro e sugere uma pasta.
+    expect(find.byKey(const ValueKey('pb-origin-c-note')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('pb-origin-c-note'))).data, contains('Escolher uma pasta…'));
+
+    // Escolher a raiz do C:\ em "Escolher uma pasta…" marca o disco cadastrado, com o aviso.
+    await tester.tap(find.byKey(const ValueKey('pb-pick-folder')));
+    await tester.pumpAndSettle();
+    expect(checked('pb-origin-c'), isTrue);
+    expect(find.byKey(const ValueKey('pb-origin-c-note')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pb-origin-c')));
+    await tester.pump();
+    expect(checked('pb-origin-c'), isFalse);
+
+    // Marcou o LuccaHD como origem e depois escolheu ele como destino: sai das origens.
+    await tester.tap(find.byKey(const ValueKey('pb-origin-lucca')));
+    await tester.pump();
+    expect(checked('pb-origin-lucca'), isTrue);
+    await tester.tap(find.byKey(const ValueKey('pb-hd-lucca')));
+    await tester.pump();
+    expect(checked('pb-origin-lucca'), isFalse);
+    expect(tile('pb-origin-lucca').enabled, isFalse);
+    expect(
+      find.descendant(of: find.byKey(const ValueKey('pb-origin-lucca')), matching: find.textContaining('é o destino')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('pb-same-place')), findsNothing, reason: 'nada de erro no rodapé');
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
+
+    // Com uma origem de verdade, dá para continuar.
+    await tester.tap(find.byKey(const ValueKey('pb-origin-tb')));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNotNull);
+
+    // Trocar o destino: as origens se ajustam (o LuccaHD volta a poder ser origem, sem vir marcado).
+    await tester.tap(find.byKey(const ValueKey('pb-hd-hd2')));
+    await tester.pump();
+    expect(tile('pb-origin-lucca').enabled, isTrue);
+    expect(checked('pb-origin-lucca'), isFalse);
+    expect(tile('pb-origin-hd2').enabled, isFalse);
+    expect(checked('pb-origin-tb'), isTrue);
+  });
+
+  testWidgets('"Pasta no HD" que não existe: prévia e passo 6 com o caminho completo, as pastas novas e a cópia com '
+      'a mesma prévia; pausada mostra o motivo e Continuar responde', (tester) async {
+    const lucca = SourceView(
+      id: 'lucca',
+      name: 'LuccaHD',
+      kind: 'external_hd',
+      rootRelPath: '',
+      state: SourceState.connected,
+      mountPath: r'E:\',
+      freeBytes: 1 << 40,
+      mediaCount: 0,
+    );
+    final hd = SourceView(
+      id: 'lucca',
+      name: lucca.name,
+      kind: lucca.kind,
+      rootRelPath: '',
+      state: SourceState.connected,
+      mountPath: r'E:\',
+      freeBytes: 1 << 40,
+      wholeScannedAt: DateTime.utc(2026, 11, 29, 10),
+      lastScan: completedScan(sourceId: 'lucca'),
+    );
+    const pasta = SourceView(
+      id: 'tb',
+      name: 'tem backup',
+      kind: 'folder',
+      rootRelPath: 'Users/Teste/Desktop/tem backup',
+      state: SourceState.connected,
+      mountPath: r'C:\',
+      mediaCount: 3,
+    );
+    // Como o planejador do core: pasta escolhida + as pastas da origem.
+    CopyPreview plan(CopyRequest r) {
+      final base = r.destFolder;
+      String at(String rel) => base.isEmpty ? rel : '$base/$rel';
+      final items = [
+        for (final (i, rel) in [
+          (1, 'Pedra Selada_19_07_2025/IMG_1.jpg'),
+          (2, 'Pedra Selada_19_07_2025/dia 2/IMG_2.jpg'),
+          (3, 'Itatiaia/IMG_3.jpg'),
+        ])
+          PlannedCopy(
+            contentId: i,
+            instanceId: i,
+            srcSourceId: 'tb',
+            srcRelPath: rel,
+            size: 1000,
+            sha256: null,
+            mtime: null,
+            dstRelPath: at(rel),
+          ),
+      ];
+      return CopyPreview(
+        request: r,
+        destName: 'LuccaHD',
+        destDisplay: base.isEmpty ? r'E:\' : 'E:\\${base.replaceAll('/', r'\')}',
+        destFileSystem: 'NTFS',
+        items: items,
+        alreadyThere: 0,
+        alreadyThereBytes: 0,
+        unavailable: const [],
+        tooLargeForFat32: const [],
+        freeBytes: 1 << 40,
+        reserveBytes: 0,
+        folders: [
+          PlannedFolder(at('Pedra Selada_19_07_2025'), 1, 1000),
+          PlannedFolder(at('Pedra Selada_19_07_2025/dia 2'), 1, 1000),
+          PlannedFolder(at('Itatiaia'), 1, 1000),
+        ],
+        foldersToCreate: [
+          if (base.isNotEmpty) base,
+          at('Itatiaia'),
+          at('Pedra Selada_19_07_2025'),
+          at('Pedra Selada_19_07_2025/dia 2'),
+        ],
+      );
+    }
+
+    final backend = FakeBackend([pasta, hd])
+      ..compareResult = _summary(CompareVerdict.missing, 3)
+      ..missingIds = [1, 2, 3]
+      ..onPreview = plan;
+    await tester.pumpWidget(_app(backend));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-backup')));
+    await tester.pumpAndSettle();
+    Future<void> next() async {
+      await tester.tap(find.byKey(const ValueKey('backup-next')));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const ValueKey('pb-origin-tb')));
+    await tester.tap(find.byKey(const ValueKey('pb-hd-lucca')));
+    await tester.pump();
+    await next();
+    await next(); // HD já escaneado inteiro
+    await tester.tap(find.byKey(const ValueKey('pb-scan-tb')));
+    await tester.pumpAndSettle();
+    await next();
+    await next(); // comparar
+
+    // 5) "Trilhas" + "Manter as pastas da origem".
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    final folder = find.byKey(const ValueKey('pb-folder-tb'));
+    String finalPath() => tester.widget<Text>(find.byKey(const ValueKey('pb-final-path-tb'))).data!;
+    await tester.enterText(folder, 'Trilh');
+    await tester.pump();
+    expect(finalPath(), r'as fotos vão para E:\Trilh', reason: 'muda a cada tecla, antes da prévia');
+    await tester.enterText(folder, 'Trilhas');
+    await tester.pump();
+    expect(finalPath(), r'as fotos vão para E:\Trilhas');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(backend.lastRequest!.destFolder, 'Trilhas');
+    expect(backend.lastRequest!.template, FolderTemplate.original.pattern);
+    // O desenho mostra Trilhas (pasta nova) e as pastas da origem dentro dela.
+    final trilhas = find.byKey(const ValueKey('pb-tree-Trilhas'));
+    expect(trilhas, findsOneWidget, reason: 'antes as pastas apareciam direto na raiz do HD');
+    expect(find.descendant(of: trilhas, matching: find.textContaining('3 arquivos')), findsOneWidget);
+    expect(find.descendant(of: trilhas, matching: find.textContaining('pasta nova')), findsOneWidget);
+    final child = find.byKey(const ValueKey('pb-tree-Trilhas/Pedra Selada_19_07_2025'));
+    Offset icon(Finder row) => tester.getTopLeft(find.descendant(of: row, matching: find.byType(Icon)));
+    expect(icon(child).dx, greaterThan(icon(trilhas).dx), reason: 'dentro de Trilhas (mais recuada)');
+    expect(tester.getTopLeft(child).dy, greaterThan(tester.getTopLeft(trilhas).dy));
+    expect(find.byKey(const ValueKey('pb-tree-Pedra Selada_19_07_2025')), findsNothing);
+    expect(find.textContaining(r'LuccaHD (E:\)'), findsOneWidget);
+    await next();
+
+    // 6) Caminho completo e as pastas que vão ser criadas.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(r'para E:\Trilhas (HD "LuccaHD")'), findsOneWidget);
+    final created = tester.widget<Text>(find.byKey(const ValueKey('pb-new-folders'))).data!;
+    expect(created, contains(r'E:\Trilhas,'));
+    expect(created, contains(r'E:\Trilhas\Pedra Selada_19_07_2025\dia 2'));
+    await tester.tap(find.byKey(const ValueKey('backup-next')));
+    await tester.pump();
+    await tester.pump();
+    // A cópia usa exatamente a prévia mostrada: mesmo pedido, mesmos caminhos.
+    final started = backend.started.single;
+    expect(started.request.destFolder, 'Trilhas');
+    expect(started.items.map((i) => i.dstRelPath), everyElement(startsWith('Trilhas/')));
+    expect(started.destDisplay, r'E:\Trilhas');
+
+    // Pausou (ex.: o bug da beta.8): o motivo aparece, e Continuar responde.
+    const reason = 'O disco de destino está conectado, mas não foi possível criar a pasta de trabalho.';
+    final paused = OperationView(
+      id: 'op1',
+      kind: 'copy',
+      status: OpStatus.paused,
+      destSourceId: 'lucca',
+      destName: 'LuccaHD',
+      destFolder: 'Trilhas',
+      template: '{original}',
+      createdAt: DateTime.utc(2026, 11, 29, 12),
+      counts: const {ItemState.pending: 3},
+      totalItems: 3,
+      totalBytes: 3000,
+      doneBytes: 0,
+      pauseReason: reason,
+    );
+    backend.resumeOutcome = (_) => ResumeOutcome(ResumeResult.pausedAgain, paused);
+    backend.emitOperations([paused]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pb-pause-reason')), findsOneWidget);
+    expect(find.text(reason), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pb-copy-resume')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('resume-copy:op1'));
+    final answer = tester.widget<Text>(find.byKey(const ValueKey('pb-resume-result'))).data!;
+    expect(answer, startsWith('Tentei de novo às '));
+    expect(answer, contains(reason));
   });
 }

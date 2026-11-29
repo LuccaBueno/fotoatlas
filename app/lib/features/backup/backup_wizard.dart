@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../../app/theme.dart';
 import '../../l10n/format.dart';
 import '../../l10n/strings.dart';
 import '../../widgets/connection_badge.dart';
+import '../../widgets/resume_feedback.dart';
 import '../library/item_tile.dart';
 import '../tasks/tasks_page.dart' show exportOperationReport;
 import 'backup_store.dart';
@@ -57,6 +59,9 @@ String suggestedBackupFolder(SourceView origin, {String? driveName}) => switch (
   'internal' => 'Backup do PC – ${origin.name}',
   _ => 'Backup do HD – ${origin.name}',
 };
+
+/// A unidade do Windows (`C:\`).
+String get systemDrive => '${Platform.environment['SystemDrive'] ?? 'C:'}\\';
 
 String _normPath(String path) {
   final p = path.replaceAll('/', r'\').toLowerCase();
@@ -135,7 +140,9 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
   /// Prévia da cópia de cada origem com algo a copiar, na ordem das origens.
   Map<String, CopyPreview>? _previews;
   bool _previewing = false;
+  int _previewGen = 0;
   Timer? _previewDebounce;
+  String? _resumeMessage;
   String? _error;
 
   @override
@@ -165,6 +172,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
           ..clear()
           ..addAll(s.originIds);
         _hdId = _hdChoice = s.hdId;
+        _originChoices.remove(s.hdId);
         _step = s.step.clamp(0, backupSteps.length - 1);
         for (final MapEntry(:key, :value) in s.folders.entries) {
           _folders[key] = TextEditingController(text: value);
@@ -291,6 +299,9 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
   Future<void> _makePreview() async {
     final hd = _hdId;
     if (_originIds.isEmpty || hd == null || !mounted) return;
+    // Só a prévia mais nova vale: uma mais lenta, de antes da última tecla,
+    // não pode sobrescrever a certa.
+    final gen = ++_previewGen;
     setState(() => _previewing = true);
     await _guard(() async {
       final backend = ref.read(backendProvider);
@@ -313,10 +324,21 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
           ),
         );
       }
-      if (mounted) setState(() => _previews = previews);
+      if (mounted && gen == _previewGen) setState(() => _previews = previews);
     });
-    if (mounted) setState(() => _previewing = false);
+    if (!mounted || gen != _previewGen) return;
+    setState(() => _previewing = false);
     await _save();
+  }
+
+  /// Caminho final no HD para [originId], como vai ficar (`E:\Trilhas`),
+  /// montado do que está escrito agora (muda a cada tecla).
+  String _finalPath(SourceView? hd, String originId) {
+    final folder = cleanFolder(_folders[originId]?.text ?? '').replaceAll('/', r'\');
+    final root = hd?.displayPath;
+    if (root == null) return [hd?.name ?? '?', if (folder.isNotEmpty) folder].join(' › ');
+    if (folder.isEmpty) return root;
+    return root.endsWith(r'\') ? '$root$folder' : '$root\\$folder';
   }
 
   /// Duas origens na mesma pasta do HD misturariam os arquivos.
@@ -501,6 +523,34 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
     if (!_originChoices.remove(key)) _originChoices.add(key);
   });
 
+  /// Escolhe o HD de destino: ele sai das origens, e também o que fica dentro
+  /// dele (nunca ficam marcados ao mesmo tempo). Trocar de HD reavalia tudo.
+  void _chooseHd(String key, List<SourceView> sources) => setState(() {
+    _hdChoice = key;
+    _originChoices.removeWhere((k) => k == key || _originProblem(k, sources) != null);
+  });
+
+  /// Por que [key] não pode ser origem com o HD escolhido agora (`null` =
+  /// pode). O próprio HD não entra aqui: ele aparece como "é o destino".
+  String? _originProblem(String key, List<SourceView> sources) {
+    final hdKey = _hdChoice;
+    if (hdKey == null || key == hdKey) return null;
+    final hd = _describe(hdKey, sources), o = _describe(key, sources);
+    if (hd == null || o == null) return null;
+    return sameLocationProblem(originName: o.name, originPath: o.path, hdName: hd.name, hdPath: hd.path);
+  }
+
+  /// `C:\` (a unidade do Windows): pelo aviso do sistema ou, sem ele, pela
+  /// variável `SystemDrive`.
+  bool _isSystemMount(String? mount) {
+    if (mount == null) return false;
+    final m = _normPath(mount);
+    for (final (v, _) in _drives ?? const <(VolumeInfo, String?)>[]) {
+      if (v.isSystem && v.displayMount != null && _normPath(v.displayMount!) == m) return true;
+    }
+    return m == _normPath(systemDrive);
+  }
+
   Future<void> _pickFolder(List<SourceView> sources) async {
     final path = await ref.read(backupFolderPickerProvider)();
     if (path == null || !mounted) return;
@@ -511,7 +561,10 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
     final key = registered?.id ?? 'dir:$path';
     setState(() {
       if (registered == null && !_pickedFolders.contains(path)) _pickedFolders.add(path);
-      if (!_originChoices.contains(key)) _originChoices.add(key);
+      // O destino (ou algo dentro dele) aparece na lista, desligado e com o motivo.
+      if (!_originChoices.contains(key) && key != _hdChoice && _originProblem(key, sources) == null) {
+        _originChoices.add(key);
+      }
     });
   }
 
@@ -536,6 +589,8 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
       required VoidCallback onTap,
       bool multi = false,
       IconData? icon,
+      String? note,
+      Color? noteColor,
     }) => Card(
       color: selected ? theme.colorScheme.primaryContainer : null,
       child: ListTile(
@@ -548,39 +603,82 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
         ),
         trailing: icon == null ? null : Icon(icon),
         title: Text(title),
-        subtitle: Text(subtitle),
+        subtitle: note == null
+            ? Text(subtitle)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(subtitle),
+                  Text(
+                    note,
+                    key: ValueKey('$key-note'),
+                    style: TextStyle(color: noteColor),
+                  ),
+                ],
+              ),
         onTap: enabled ? onTap : null,
       ),
     );
     String connected(SourceView s) => s.isConnected
         ? 'Conectado${s.freeBytes == null || s.isPhone ? '' : ' · ${formatBytes(s.freeBytes)} livres'}'
         : 'Desconectado — conecte para escolher';
-    Widget registeredOrigin(SourceView s) => option(
-      key: 'pb-origin-${s.id}',
+    const wholeSystemDisk =
+        'Vai ler o disco do Windows inteiro (pode levar horas e inclui arquivos do sistema). Prefira '
+        '"Escolher uma pasta…", como Imagens ou Área de Trabalho.';
+    // Uma origem que é o destino, ou fica dentro dele, aparece desligada com
+    // o motivo nela mesma (antes vinha marcada e o erro ficava no rodapé).
+    Widget originOption({
+      required String key,
+      required String title,
+      required String subtitle,
+      required bool available,
+      required IconData icon,
+      String? warning,
+    }) {
+      final isDest = key == _hdChoice;
+      final problem = _originProblem(key, sources);
+      return option(
+        key: 'pb-origin-$key',
+        title: title,
+        subtitle: isDest ? '$subtitle · é o destino' : subtitle,
+        selected: !isDest && problem == null && _originChoices.contains(key),
+        enabled: available && !isDest && problem == null,
+        onTap: () => _toggleOrigin(key),
+        multi: true,
+        icon: icon,
+        note: isDest ? 'É o HD de destino: não pode ser origem do mesmo backup.' : problem ?? warning,
+        noteColor: isDest || problem != null ? theme.colorScheme.error : StatusColors.of(context).attention,
+      );
+    }
+
+    Widget registeredOrigin(SourceView s) => originOption(
+      key: s.id,
       title: s.name,
       subtitle: [
         sourceKindLabel(s.kind),
         if (s.displayPath != null && s.kind == 'folder') s.displayPath!,
         connected(s),
       ].join(' · '),
-      selected: _originChoices.contains(s.id),
-      enabled: s.isConnected,
-      onTap: () => _toggleOrigin(s.id),
-      multi: true,
+      available: s.isConnected,
       icon: sourceKindIcon(s.kind),
+      warning: !s.isPhone && s.rootRelPath.isEmpty && _isSystemMount(s.mountPath) ? wholeSystemDisk : null,
     );
     Widget newDrive(VolumeInfo v, {required bool origin}) {
       final kind = SourcesService.kindForVolume(v);
       final key = 'vol:${v.displayMount}';
+      final title = '${v.label?.isNotEmpty == true ? v.label : 'Unidade sem nome'} (${v.displayMount})';
+      final subtitle =
+          '${sourceKindLabel(kind)} · Conectado — vai ser cadastrado agora · ${formatBytes(v.freeBytes)} livres';
+      if (origin) {
+        return originOption(key: key, title: title, subtitle: subtitle, available: true, icon: sourceKindIcon(kind));
+      }
       return option(
-        key: origin ? 'pb-origin-$key' : 'pb-hd-$key',
-        title: '${v.label?.isNotEmpty == true ? v.label : 'Unidade sem nome'} (${v.displayMount})',
-        subtitle:
-            '${sourceKindLabel(kind)} · Conectado — vai ser cadastrado agora · ${formatBytes(v.freeBytes)} livres',
-        selected: origin ? _originChoices.contains(key) : _hdChoice == key,
+        key: 'pb-hd-$key',
+        title: title,
+        subtitle: subtitle,
+        selected: _hdChoice == key,
         enabled: true,
-        onTap: origin ? () => _toggleOrigin(key) : () => setState(() => _hdChoice = key),
-        multi: origin,
+        onTap: () => _chooseHd(key, sources),
         icon: sourceKindIcon(kind),
       );
     }
@@ -604,19 +702,23 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
     ];
     final problems = _sameLocationProblems(sources);
     // O destino é um HD (ou uma pasta cadastrada nele, como na demonstração).
+    // O disco do Windows inteiro (C:\) não é destino de backup: se ele falha,
+    // leva as fotos junto, e ele mistura as fotos com o sistema.
     final hdOptions = <Widget>[
       for (final s in [...disks, ...folders])
-        option(
-          key: 'pb-hd-${s.id}',
-          title: s.name,
-          subtitle: connected(s),
-          selected: _hdChoice == s.id,
-          enabled: s.isConnected,
-          onTap: () => setState(() => _hdChoice = s.id),
-          icon: sourceKindIcon(s.kind),
-        ),
+        if (!(s.rootRelPath.isEmpty && _isSystemMount(s.mountPath)))
+          option(
+            key: 'pb-hd-${s.id}',
+            title: s.name,
+            subtitle: [if (s.kind == 'folder' && s.displayPath != null) s.displayPath!, connected(s)].join(' · '),
+            selected: _hdChoice == s.id,
+            enabled: s.isConnected,
+            onTap: () => _chooseHd(s.id, sources),
+            icon: sourceKindIcon(s.kind),
+          ),
       for (final v in newDrives) newDrive(v, origin: false),
     ];
+    final systemDisk = disks.any((s) => _isSystemMount(s.mountPath));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -675,15 +777,13 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
         Text('Pastas', style: theme.textTheme.titleSmall),
         for (final s in folders) registeredOrigin(s),
         for (final path in _pickedFolders)
-          option(
-            key: 'pb-origin-dir:$path',
+          originOption(
+            key: 'dir:$path',
             title: path,
             subtitle: 'Pasta · vai ser cadastrada agora',
-            selected: _originChoices.contains('dir:$path'),
-            enabled: true,
-            onTap: () => _toggleOrigin('dir:$path'),
-            multi: true,
+            available: true,
             icon: Icons.folder_outlined,
+            warning: _isSystemMount(path) ? wholeSystemDisk : null,
           ),
         Card(
           child: ListTile(
@@ -702,6 +802,16 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
             child: Text('Nenhum HD conectado. Conecte o HD e clique em "Procurar de novo".'),
           ),
         ...hdOptions,
+        if (systemDisk)
+          Padding(
+            key: const ValueKey('pb-no-system-dest'),
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'O disco do Windows (${systemDrive.replaceAll(r'\', '')}) não aparece como destino: um backup precisa '
+              'ficar em outro disco, como um HD externo.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
         for (final p in problems)
           Padding(
             key: const ValueKey('pb-same-place'),
@@ -1058,6 +1168,16 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
                 ),
               ),
             ),
+        for (final o in origins)
+          if (_folders.containsKey(o.id))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                '${origins.length == 1 ? '' : '"${o.name}": '}as fotos vão para ${_finalPath(hd, o.id)}',
+                key: ValueKey('pb-final-path-${o.id}'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
         if (folderProblem != null)
           Text(
             folderProblem,
@@ -1086,7 +1206,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: _FolderTree(
-                  hdName: hd?.name ?? 'HD',
+                  hdName: hd?.displayPath == null ? hd?.name ?? 'HD' : '${hd!.name} (${hd.displayPath})',
                   preview: p,
                   originName: origins.length > 1 ? o.name : null,
                 ),
@@ -1115,10 +1235,36 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
     return free >= total + reserve;
   }
 
-  String _where(SourceView? hd, String originId) => [
-    hd?.name ?? '?',
-    if (cleanFolder(_folders[originId]?.text ?? '').isNotEmpty) cleanFolder(_folders[originId]!.text),
-  ].join(' › ');
+  /// Onde a cópia vai cair, com a letra: o caminho que a própria prévia
+  /// calculou (`E:\Trilhas`), o mesmo que a cópia usa.
+  String _where(SourceView? hd, String originId, CopyPreview p) => p.destDisplay ?? _finalPath(hd, originId);
+
+  /// "Pastas novas: E:\Trilhas, E:\Trilhas\Pedra Selada… e mais 3".
+  String? _newFolders(SourceView? hd, Iterable<CopyPreview> previews) {
+    final root = hd?.displayPath;
+    final all = [
+      for (final p in previews)
+        for (final f in p.foldersToCreate)
+          root == null
+              ? f.replaceAll('/', ' › ')
+              : '${root.endsWith(r'\') ? root : '$root\\'}${f.replaceAll('/', r'\')}',
+    ];
+    if (all.isEmpty) return null;
+    const show = 6;
+    return '${plural(all.length, 'pasta nova vai', 'pastas novas vão')} ser ${all.length == 1 ? 'criada' : 'criadas'} '
+        '(nada que já existe é mexido): ${all.take(show).join(', ')}'
+        '${all.length > show ? ' e mais ${all.length - show}' : ''}.';
+  }
+
+  Future<void> _resumeCopies(List<OperationView> paused) async {
+    final backend = ref.read(backendProvider);
+    setState(() => _resumeMessage = 'Tentando continuar a cópia…');
+    final messages = <String>[];
+    for (final o in paused) {
+      messages.add(resumeOutcomeMessage(await backend.resumeCopyAndReport(o.id)));
+    }
+    if (mounted) setState(() => _resumeMessage = messages.toSet().join('\n'));
+  }
 
   // 6) Prévia, cópia e relatório.
   Widget _copyStep(BuildContext context, List<SourceView> origins, SourceView? hd) {
@@ -1139,7 +1285,8 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
             key: const ValueKey('pb-preview'),
             single != null
                 ? 'Vou copiar ${plural(count, 'foto ou vídeo', 'fotos e vídeos')} (${formatBytes(bytes)}) '
-                      'de "${byId[single.key]?.name ?? '?'}" para "${_where(hd, single.key)}".'
+                      'de "${byId[single.key]?.name ?? '?'}" para ${_where(hd, single.key, single.value)} '
+                      '(HD "${hd?.name ?? '?'}").'
                 : 'Vou copiar ${plural(count, 'foto ou vídeo', 'fotos e vídeos')} (${formatBytes(bytes)}) para o HD '
                       '"${hd?.name ?? '?'}":',
             style: theme.textTheme.titleMedium,
@@ -1147,9 +1294,13 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
           if (single == null)
             for (final MapEntry(key: id, value: p) in previews.entries)
               Text(
-                '• "${byId[id]?.name ?? '?'}" → "${_where(hd, id)}": '
+                '• "${byId[id]?.name ?? '?'}" → ${_where(hd, id, p)}: '
                 '${plural(p.items.length, 'arquivo', 'arquivos')} (${formatBytes(p.totalBytes)})',
               ),
+          if (_newFolders(hd, previews.values) case final folders?) ...[
+            const SizedBox(height: 8),
+            Text(folders, key: const ValueKey('pb-new-folders')),
+          ],
           const SizedBox(height: 8),
           if (already > 0) Text('${plural(already, 'arquivo já está', 'arquivos já estão')} no destino.'),
           if (free != null) Text('Espaço livre no HD: ${formatBytes(free)}.'),
@@ -1206,16 +1357,31 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
               icon: const Icon(Icons.pause),
               label: const Text('Pausar a cópia'),
             )
-          else if (paused.isNotEmpty)
+          else if (paused.isNotEmpty) ...[
+            // Por que parou (antes o assistente só dizia "Cópia pausada").
+            for (final reason in {
+              for (final o in paused)
+                if (o.pauseReason != null) o.pauseReason!,
+            })
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  reason,
+                  key: const ValueKey('pb-pause-reason'),
+                  style: TextStyle(color: StatusColors.of(context).attention),
+                ),
+              ),
             FilledButton.icon(
               key: const ValueKey('pb-copy-resume'),
-              onPressed: () async {
-                for (final o in paused) {
-                  await backend.resumeCopy(o.id);
-                }
-              },
+              onPressed: () => _resumeCopies(paused),
               icon: const Icon(Icons.play_arrow),
               label: const Text('Continuar a cópia'),
+            ),
+          ],
+          if (_resumeMessage != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_resumeMessage!, key: const ValueKey('pb-resume-result')),
             ),
         ] else ...[
           Text(
@@ -1309,10 +1475,40 @@ class _FolderTree extends StatelessWidget {
   /// Com várias origens: de qual origem é este desenho.
   final String? originName;
 
+  /// Todas as pastas do caminho, inclusive as do meio (a "Pasta no HD", como
+  /// `Trilhas`, não tem arquivo direto: antes não aparecia, e as subpastas
+  /// pareciam ficar na raiz do HD). Cada uma com o total do que fica dentro.
+  static List<({String relPath, int depth, int files, int bytes})> nodes(CopyPreview preview) {
+    final totals = <String, (int, int)>{};
+    for (final f in preview.folders) {
+      final parts = f.relPath.split('/').where((s) => s.isNotEmpty).toList();
+      for (var i = 1; i <= parts.length; i++) {
+        final key = parts.take(i).join('/');
+        final (n, b) = totals[key] ?? (0, 0);
+        totals[key] = (n + f.files, b + f.bytes);
+      }
+    }
+    final keys = totals.keys.toList()
+      ..sort((a, b) {
+        // Pai antes dos filhos; irmãos em ordem alfabética.
+        final pa = a.toLowerCase().split('/'), pb = b.toLowerCase().split('/');
+        for (var i = 0; i < pa.length && i < pb.length; i++) {
+          final c = pa[i].compareTo(pb[i]);
+          if (c != 0) return c;
+        }
+        return pa.length - pb.length;
+      });
+    return [
+      for (final k in keys) (relPath: k, depth: '/'.allMatches(k).length, files: totals[k]!.$1, bytes: totals[k]!.$2),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final folders = [...preview.folders]..sort((a, b) => a.relPath.compareTo(b.relPath));
+    final folders = nodes(preview);
+    final created = {for (final f in preview.foldersToCreate) f.toLowerCase()};
+    final rootFiles = preview.folders.where((f) => f.relPath.isEmpty).fold<int>(0, (n, f) => n + f.files);
     const max = 12;
     return Container(
       key: const ValueKey('pb-tree'),
@@ -1337,21 +1533,30 @@ class _FolderTree extends StatelessWidget {
               Text(hdName, style: theme.textTheme.labelLarge),
             ],
           ),
-          if (folders.isEmpty)
+          if (folders.isEmpty || rootFiles > 0)
             Padding(
               padding: const EdgeInsets.only(left: 24, top: 4),
-              child: Text(plural(preview.items.length, 'arquivo', 'arquivos')),
+              child: Text(
+                '${plural(folders.isEmpty ? preview.items.length : rootFiles, 'arquivo', 'arquivos')} na raiz',
+              ),
             ),
           for (final f in folders.take(max))
             Padding(
-              padding: EdgeInsets.only(left: 24.0 * (1 + '/'.allMatches(f.relPath).length), top: 4),
+              key: ValueKey('pb-tree-${f.relPath}'),
+              padding: EdgeInsets.only(left: 24.0 * (1 + f.depth), top: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.folder_outlined, size: 18),
+                  Icon(
+                    created.contains(f.relPath.toLowerCase())
+                        ? Icons.create_new_folder_outlined
+                        : Icons.folder_outlined,
+                    size: 18,
+                  ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      '${f.relPath.split('/').last} — ${plural(f.files, 'arquivo', 'arquivos')} (${formatBytes(f.bytes)})',
+                      '${f.relPath.split('/').last} — ${plural(f.files, 'arquivo', 'arquivos')} (${formatBytes(f.bytes)})'
+                      '${created.contains(f.relPath.toLowerCase()) ? ' · pasta nova' : ''}',
                     ),
                   ),
                 ],

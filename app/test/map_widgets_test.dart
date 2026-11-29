@@ -216,14 +216,46 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('map-zoom-out')));
       await tester.pump();
     }
-    expect(state.world, closeTo(area.width, 0.5), reason: 'antes: mundo de 256 px repetido 7 vezes');
+    // O mundo uma vez só: a largura menos a folga dos lados, onde cabe a
+    // maior bolha (beta.10; antes era a largura exata e Fiji ficava cortada).
+    final minWorld = area.width - 2 * mapEdgeMargin;
+    expect(state.world, closeTo(minWorld, 0.5), reason: 'antes: mundo de 256 px repetido 7 vezes');
     final wheel = TestPointer(1, PointerDeviceKind.mouse);
     await tester.sendEventToBinding(wheel.hover(area.center));
     for (var i = 0; i < 5; i++) {
       await tester.sendEventToBinding(wheel.scroll(const Offset(0, 300)));
       await tester.pump();
     }
-    expect(state.world, closeTo(area.width, 0.5), reason: 'a rodinha também para no mundo inteiro');
+    expect(state.world, closeTo(minWorld, 0.5), reason: 'a rodinha também para no mundo inteiro');
+    _expectAllInside(tester, area, 'zoom mínimo');
+
+    // 2 (beta.10). Arrastar para os lados sem fim: o mundo dá a volta, cada
+    // foto continua uma vez só e nenhuma bolha fica cortada.
+    final lons = [state.centerLon];
+    final count0 = _bubbles.evaluate().length;
+    // 8 × 250 px: mais que a largura do mundo, então ele precisa dar a volta.
+    for (var i = 0; i < 8; i++) {
+      await tester.dragFrom(area.center, const Offset(-250, 0));
+      await tester.pump();
+      lons.add(state.centerLon);
+      expect(_bubbles.evaluate().length, count0, reason: 'arrasto $i: nem some nem repete');
+      _expectAllInside(tester, area, 'arrasto $i');
+      _expectNoOverlap(tester, 'arrasto $i');
+    }
+    for (var i = 1; i < lons.length; i++) {
+      expect(lons[i], isNot(closeTo(lons[i - 1], 1)), reason: 'arrasto $i: o centro andou (antes ficava preso)');
+    }
+    expect(
+      [for (var i = 1; i < lons.length; i++) (lons[i] - lons[i - 1]).abs() > 180].contains(true),
+      isTrue,
+      reason: 'passou pela linha de data sem parar: o mundo deu a volta ($lons)',
+    );
+    await tester.tap(find.byKey(const ValueKey('map-fit')));
+    await tester.pump();
+    for (var i = 0; i < 12; i++) {
+      await tester.tap(find.byKey(const ValueKey('map-zoom-out')));
+      await tester.pump();
+    }
 
     // 3 e 4. Cada item uma vez só; as duas de Fiji (uma de cada lado da linha
     // de data) viram um grupo de 2; nenhuma bolha encosta em outra.
@@ -288,6 +320,62 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('Mapa: ⛶ escolhe o melhor centro (Japão + Fiji → Pacífico) e enquadra as bolhas inteiras', (
+    tester,
+  ) async {
+    final (core, ids) = await _openWithPlaces(tester, const {
+      'toquio.jpg': (35.6586, 139.7454),
+      'fiji_leste.jpg': (-16.78, 179.33),
+      'fiji_oeste.jpg': (-16.98, -179.88),
+    });
+    tester.view
+      ..physicalSize = const Size(1600, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(FotoAtlasApp(firstRunGuide: false, openCore: () async => core));
+    await _until(tester, () => find.text('Biblioteca').evaluate().isNotEmpty);
+    await tester.tap(find.text('Biblioteca').first);
+    await _until(tester, () => find.byKey(ValueKey('tile-${ids['toquio.jpg']}')).evaluate().isNotEmpty);
+    await _tap(tester, find.text('Mapa'));
+    await _until(tester, () => _bubbles.evaluate().isNotEmpty);
+    final state = tester.state<LibraryMapViewState>(find.byType(LibraryMapView));
+    final area = tester.getRect(find.byKey(const ValueKey('map-clip')));
+
+    // Afasta tudo, arrasta para longe (Europa no centro) e pede ⛶.
+    for (var i = 0; i < 12; i++) {
+      await tester.tap(find.byKey(const ValueKey('map-zoom-out')));
+      await tester.pump();
+    }
+    await tester.dragFrom(area.center, Offset(state.world / 2.5, 0));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('map-fit')));
+    await tester.pump();
+    expect(state.centerLon, inInclusiveRange(150, 175), reason: 'centro no Pacífico, entre o Japão e Fiji');
+    expect(state.world, greaterThan(area.width), reason: 'aproximou: só os dois lugares');
+    _expectAllInside(tester, area, '⛶');
+    final tokyo = find.byKey(ValueKey('map-cluster-${ids['toquio.jpg']}'));
+    expect(tokyo, findsOneWidget);
+    final fiji = [
+      for (final n in ['fiji_leste.jpg', 'fiji_oeste.jpg'])
+        if (find.byKey(ValueKey('map-cluster-${ids[n]}')).evaluate().isNotEmpty) n,
+    ];
+    expect(fiji, isNotEmpty, reason: 'Fiji na tela, inteira');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+}
+
+/// Toda bolha inteira dentro da área do mapa (nenhuma cortada na borda).
+void _expectAllInside(WidgetTester tester, Rect area, String when) {
+  for (final e in _bubbles.evaluate()) {
+    final r = tester.getRect(find.byWidget(e.widget));
+    expect(
+      r.left >= area.left - 0.01 && r.right <= area.right + 0.01 && r.top >= area.top - 0.01,
+      isTrue,
+      reason: '$when: bolha cortada na borda ($r, área $area)',
+    );
+  }
 }
 
 /// Os pontos da demonstração "Viagens (mapa)" (roteiro d), postos direto no
