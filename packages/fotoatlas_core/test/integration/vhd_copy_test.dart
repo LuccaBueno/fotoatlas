@@ -147,7 +147,8 @@ void main() {
       // `.fotoatlas-tmp` ainda, a cópia pausava na hora com "O disco de
       // destino não está acessível (foi desconectado?)" e Continuar repetia.
       final temp = await createTestTemp();
-      final root = await attachVhd(temp, 'raiz', sizeMb: 64, fs: 'ntfs', label: 'LUCCAHD');
+      // Folga acima da margem de 64 MB que a cópia sempre deixa livre.
+      final root = await attachVhd(temp, 'raiz', sizeMb: 256, fs: 'ntfs', label: 'LUCCAHD');
       final src = Directory(p.join(temp.path, 'tem backup'))..createSync();
       final files = {
         'Pedra Selada_19_07_2025/IMG_0001.jpg': randomBytes(21, 200 << 10),
