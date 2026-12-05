@@ -96,6 +96,8 @@ const helpTopics = [
       'Escolher o disco principal (destino sugerido nas cópias), em "Mais opções".',
       'Verificar a integridade, em "Mais opções": ler tudo de novo e descobrir arquivos estragados (só lê).',
       'Extrair os zips do Google Takeout, em "Mais opções": os zips só são lidos; datas e locais dos .json vão para o catálogo.',
+      'Ver o que já pode apagar de um dispositivo e "E se eu apagar…?", em "Mais opções" (só uma lista: nada é apagado).',
+      'Marcar onde cada dispositivo fica (em casa, fora de casa ou nuvem), para a saúde do backup.',
     ],
     backupLegend: true,
     extraLegend: [

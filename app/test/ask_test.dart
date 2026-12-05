@@ -18,6 +18,8 @@ void main() {
     for (final (q, id) in [
       ('como faço backup do celular?', 'backup'),
       ('minhas fotos estão seguras?', 'saude'),
+      ('o que já posso apagar do celular?', 'o-que-apagar'),
+      ('e se eu apagar esta pasta?', 'e-se-apagar'),
       ('como faço uma segunda cópia em outro HD?', 'segunda-copia'),
       ('copiar um HD para outro HD', 'segunda-copia'),
       ('em quantos lugares estão minhas fotos?', 'saude'),

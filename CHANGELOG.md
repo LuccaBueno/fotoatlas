@@ -4,6 +4,19 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.4.0-beta.3] — 2026-12-05 (pré-lançamento)
+
+Fase 10, etapa 3. Traz tudo da `1.4.0-beta.2` e as correções de segurança da `1.3.0-beta.11` (migração atômica, Lixeira, zip). Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item c de `docs\roteiro-teste-fase-10.md`.
+
+### Adicionado
+- **O que já posso apagar de…** (Dispositivos › Mais opções, para qualquer origem: celular, pasta do PC, pendrive, cartão): o que já tem cópia conferida em **2 lugares além da origem** (um deles num HD), vista nos últimos **30 dias** — os dois números podem mudar (nunca menos de 1 lugar). Três abas: **Pode apagar** (por mês e por pasta, com "este mês inteiro pode ser apagado"), **Ainda não** (com o motivo de cada um) e **Confirme as cópias** (cópias vistas há tempo, com "Conferir as cópias agora"). Um item RAW+JPEG ou Live Photo só entra se todos os arquivos dele puderem. **Exportar a lista (CSV)** num arquivo novo (nunca substitui). **O FotoAtlas não apaga nada**: quem apaga é você, fora do app.
+- **E se eu apagar…?** um dispositivo ou uma pasta: quantas fotos se perderiam e quantas ficariam em 1 lugar, sem mexer em nada.
+- Pergunte ao FotoAtlas: "o que já posso apagar do celular?" e "e se eu apagar esta pasta?". Página das promessas: "mostra o que já pode ser apagado, mas nunca apaga nada".
+
+### Testes
+- Core: cada critério (lugares além da origem, mesmo disco não conta, HD, conferido, cópia antiga, limite de dias e de lugares), item agrupado inteiro, "E se eu apagar…?", CSV e teste de arquitetura (o módulo só lê).
+- Roteiro da Fase 10, item c, automático com capturas (`app\integration_test\roteiro_fase10c.dart`).
+
 ## [1.4.0-beta.2] — 2026-12-05 (pré-lançamento)
 
 Fase 10, etapa 2. Traz tudo da `1.4.0-beta.1`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item b de `docs\roteiro-teste-fase-10.md`.

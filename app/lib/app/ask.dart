@@ -279,6 +279,35 @@ const askAnswers = [
     AskAction.mirror,
   ),
   AskAnswer(
+    'o-que-apagar',
+    'O que já pode sair do celular (ou de uma pasta, pendrive ou cartão) porque já tem cópia?',
+    'Em Dispositivos, no cartão do celular (ou de qualquer origem), abra "Mais opções" › "O que já posso apagar daqui?". '
+        'A lista mostra, por mês e por pasta, o que já tem cópia conferida em 2 lugares além da origem (um deles num HD), '
+        'vista nos últimos 30 dias — dá para mudar os dois números. "Ainda não" diz o motivo de cada um, e "Confirme as '
+        'cópias" mostra o que tem cópia antiga. Exporte a lista em CSV. O FotoAtlas nunca remove nada: quem remove é você, '
+        'por fora (no celular, a lixeira costuma guardar por 30 dias).',
+    [
+      'apagar',
+      'liberar espaco',
+      'pode apagar',
+      'ja posso apagar',
+      'espaco no celular',
+      'celular cheio',
+      'excluir',
+      'deletar',
+    ],
+    AskAction.devices,
+  ),
+  AskAnswer(
+    'e-se-apagar',
+    'E se eu apagar esta pasta (ou este dispositivo)? O que se perde?',
+    'Em Dispositivos, "Mais opções" › "E se eu apagar este dispositivo inteiro?" (ou, na lista "O que já posso apagar", o '
+        'botão no fim). O FotoAtlas simula, sem mexer em nada: quantas fotos e vídeos se perderiam (só existem ali) e '
+        'quantos ficariam em um lugar só.',
+    ['e se eu apagar', 'se eu apagar', 'se perde', 'simular', 'o que acontece se apagar', 'formatar'],
+    AskAction.devices,
+  ),
+  AskAnswer(
     'saude',
     'Minhas fotos estão seguras? Em quantos lugares elas estão?',
     'Abra "Saúde do backup" no menu lateral (ou o cartão no Início). Ele mostra quantas fotos e vídeos estão só em 1 '

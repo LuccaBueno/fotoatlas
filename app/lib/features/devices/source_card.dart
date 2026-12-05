@@ -10,6 +10,7 @@ import '../../widgets/count_link.dart';
 import '../../widgets/backup_state.dart';
 import '../../widgets/connection_badge.dart';
 import '../health/health_ui.dart' show PlaceSelector;
+import '../releasable/releasable_ui.dart';
 import '../integrity/integrity_ui.dart';
 import '../reorg/reorg_wizard.dart';
 import 'scan_dialog.dart';
@@ -244,10 +245,25 @@ class _Actions extends ConsumerWidget {
               phone: source.isPhone,
             ),
             'takeout' => takeoutExtractFlow(context, ref, source),
+            'releasable' => showReleasable(context, source),
+            'whatif' => showWhatIf(context, source),
             _ => null,
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'rename', child: Text('Renomear')),
+            // Fase 10.3 (ADR 0032): só listam; nada é apagado.
+            if (ref.read(healthBackendProvider) != null && source.lastScan != null) ...[
+              PopupMenuItem(
+                key: ValueKey('releasable-open-${source.id}'),
+                value: 'releasable',
+                child: const Text('O que já posso apagar daqui? (só uma lista)'),
+              ),
+              PopupMenuItem(
+                key: ValueKey('whatif-open-${source.id}'),
+                value: 'whatif',
+                child: const Text('E se eu apagar este dispositivo inteiro?'),
+              ),
+            ],
             if (!source.isPhone)
               ref.read(primarySourceProvider).value == source.id
                   ? const PopupMenuItem(value: 'not-primary', child: Text('Deixar de ser o disco principal'))

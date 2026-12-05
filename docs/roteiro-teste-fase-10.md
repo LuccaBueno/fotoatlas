@@ -8,6 +8,7 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 | --- | --- | --- |
 | a. Saúde do backup (em quantos lugares estão as fotos, "Onde fica" e o que o FotoAtlas ainda não sabe) | `1.4.0-beta.1` | pronto para testar (a.1–a.6 automáticos) |
 | b. Copiar um HD para outro HD (2ª cópia, que nunca apaga) | `1.4.0-beta.2` | pronto para testar (b.1–b.6 automáticos) |
+| c. O que já posso apagar de… e "E se eu apagar…?" (só uma lista; nada é apagado) | `1.4.0-beta.3` | pronto para testar (c.1–c.5 automáticos) |
 
 ## Antes de começar
 
@@ -105,6 +106,30 @@ Abra a demonstração com `v1.4.0-beta.2` (comando em "Antes de começar"; troqu
 
 **b.7. Pergunte ao FotoAtlas.** "como faço uma segunda cópia em outro HD?" traz a resposta certa primeiro, com o botão **Copiar um HD para outro HD**.
 > A resposta certa em primeiro lugar é conferida automaticamente (`app\test\ask_test.dart`). **Para você olhar:** se o texto está claro.
+## c. O que já posso apagar de… e "E se eu apagar…?" (1.4.0-beta.3)
+
+Abra a demonstração com `v1.4.0-beta.3`. Use as pastas do item a (`PC\Fotos`, `HD de backup`, `OneDrive` marcado como **Nuvem**) e o "HD" do item b, com a 2ª cópia feita (as fotos do "HD de backup" copiadas para ele). **O FotoAtlas não apaga nada nesta tela**: só lista, explica e exporta.
+
+**c.1. A lista.** Em **Dispositivos**, no cartão de `Fotos` (a pasta `PC\Fotos`), **Mais opções › O que já posso apagar daqui? (só uma lista)**. No topo: "O FotoAtlas não apaga nada…" e o critério: cópias conferidas em **2 lugares** além desta origem (um deles num HD), vistas há até **30 dias**. Em **Pode apagar**, as fotos que já têm cópia em 2 lugares, por mês e por pasta, com "este mês inteiro pode ser apagado" ou "faltam N deste mês".
+> **[automático]** (captura `c1-pode-apagar`), com as 6 fotos do PC copiadas para um 2º disco simulado. Na demonstração do seu PC, as pastas ficam no mesmo disco, então quase tudo fica em **Ainda não** — que é o certo: uma cópia no mesmo disco não protege.
+
+**c.2. Ainda não, com o motivo.** A aba **Ainda não** diz o porquê de cada arquivo: "Cópia em só 1 lugar (pede 2)", "Só existe aqui (nenhuma cópia)", "Nenhuma cópia num HD (só celular ou nuvem)", "Ainda não conferido nesta origem" ou "Outro arquivo do mesmo item (RAW ou vídeo da Live Photo) ainda não pode".
+> **[automático]** (captura `c2-ainda-nao-com-motivo`).
+
+**c.3. Mudar o critério.** Troque para **1 lugar**: mais fotos entram em "Pode apagar" (nunca menos de 1 lugar). O critério fica salvo.
+> **[automático]** (captura `c3-limite-1-lugar`).
+
+**c.4. Exportar.** **Exportar a lista do que pode apagar (CSV)**: escolha onde salvar. Se o nome já existir, nada é substituído ("Já existe um arquivo com esse nome…").
+> **[automático]**. **Para você olhar:** abra o CSV no Excel e veja se as colunas fazem sentido.
+
+**c.5. E se eu apagar…?** No fim da lista (ou em **Mais opções › E se eu apagar este dispositivo inteiro?**): quantas fotos se perderiam (só existem ali) e quantas ficariam em 1 lugar. Nada é apagado.
+> **[automático]** (captura `c5-e-se-eu-apagar`).
+
+**c.6. Confirme as cópias.** Se o HD com as cópias estiver desconectado e foi lido há mais de 30 dias, as fotos vão para **Confirme as cópias**, com "Conecte "…" e escaneie"; conectado, aparece **Conferir as cópias em "…" agora** (verificação de integridade: só lê).
+> Manual. O core tem teste com a data simulada.
+
+**c.7. Pergunte ao FotoAtlas.** "o que já posso apagar do celular?" e "e se eu apagar esta pasta?" trazem a resposta certa primeiro.
+> Conferido automaticamente (`app\test\ask_test.dart`).
 ## Resultado
 
 Anote o que não funcionou ou ficou confuso (número do passo + o que aconteceu) e mande na conversa.

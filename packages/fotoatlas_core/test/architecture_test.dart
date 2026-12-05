@@ -260,6 +260,19 @@ void main() {
     expect(engine, contains('observeOnly: true'));
   });
 
+  test('"O que já posso apagar" só lê: nenhuma gravação, cópia, remoção nem Lixeira (ADR 0032)', () {
+    final dir = Directory(p.join('lib', 'src', 'releasable'));
+    final files = dir.listSync().whereType<File>().where((f) => f.path.endsWith('.dart')).toList();
+    expect(files, isNotEmpty);
+    const more = ['CopyService', 'DedupeService', 'RecycleBin', 'safe_io/', 'ops/', 'dedupe/', 'devices/'];
+    for (final f in files) {
+      final src = f.readAsStringSync();
+      for (final api in [..._writeApis, ...more]) {
+        expect(src, isNot(contains(api)), reason: '${p.basename(f.path)} usa $api');
+      }
+    }
+  });
+
   test('o app nunca recodifica uma foto: codificar imagem só no cache de miniaturas', () {
     // Regra do usuário (2026-11-15): a qualidade de uma foto nunca muda.
     // Decodificar (ler) pode; codificar só para gravar a miniatura no cache.

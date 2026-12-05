@@ -34,3 +34,10 @@ Um item da origem entra em "Pode apagar" só se **todos** os seus arquivos (iten
 - O usuário apaga fora do app; o texto lembra que a lixeira do celular costuma guardar por 30 dias.
 - Risco de catálogo velho (cópia apagada do HD depois do último escaneamento) mitigado pelo critério 3 e pela reconferência.
 - Conferir o celular pelo cabo é lento; a tela diz quantos faltam conferir e quanto tempo deve levar.
+
+## Atualização (2026-12-05, implementação da 10.3)
+- `ReleasableService` (core, só leitura; teste de arquitetura): lugares contados como na saúde do backup (ADR 0030), sem contar o lugar da própria origem (outra pasta do mesmo disco não protege); "um HD" = cópia fora de celular e de pasta marcada nuvem; "vista há pouco" = dispositivo conectado agora ou com escaneamento completo dentro do limite.
+- "Conferir as cópias agora" abre a verificação de integridade do dispositivo das cópias antigas (só lê; o dispositivo inteiro, não só as instâncias — mais simples e igualmente seguro). Desconectado: o texto pede para conectar e escanear.
+- "E se eu apagar…?" para um dispositivo inteiro ou uma pasta dele; a seleção da Biblioteca fica para depois (não está claro de qual dispositivo a pessoa apagaria).
+- O CSV é montado no core e gravado pelo app num arquivo novo (`create(exclusive: true)`): nunca sobrescreve.
+- Entradas: "Mais opções" do cartão do dispositivo e o Pergunte ao FotoAtlas. A página de promessas ganhou "mostra o que já pode ser apagado, mas nunca apaga nada".

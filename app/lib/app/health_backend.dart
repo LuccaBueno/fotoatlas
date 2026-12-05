@@ -12,6 +12,14 @@ abstract interface class HealthBackend {
 
   /// "É um disco à parte" (só a marcação no catálogo).
   Future<void> confirmDisk(String sourceId);
+
+  /// "O que já posso apagar de…" (Fase 10.3, ADR 0032; só leitura).
+  Future<ReleasableReport> releasable(String sourceId, {ReleasableSettings? settings});
+  Future<ReleasableSettings> releasableSettings();
+  Future<void> saveReleasableSettings(ReleasableSettings settings);
+
+  /// "E se eu apagar…?" (só leitura).
+  Future<WhatIfResult> whatIf(String sourceId, {String folder = ''});
 }
 
 class CoreHealthBackend implements HealthBackend {
@@ -26,4 +34,18 @@ class CoreHealthBackend implements HealthBackend {
 
   @override
   Future<void> confirmDisk(String sourceId) => core.health.confirmDisk(sourceId);
+
+  @override
+  Future<ReleasableReport> releasable(String sourceId, {ReleasableSettings? settings}) =>
+      core.releasable.report(sourceId, settings: settings);
+
+  @override
+  Future<ReleasableSettings> releasableSettings() => core.releasable.settings();
+
+  @override
+  Future<void> saveReleasableSettings(ReleasableSettings settings) => core.releasable.saveSettings(settings);
+
+  @override
+  Future<WhatIfResult> whatIf(String sourceId, {String folder = ''}) =>
+      core.releasable.whatIf(sourceId, folder: folder);
 }
