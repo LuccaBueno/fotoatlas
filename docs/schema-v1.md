@@ -645,3 +645,7 @@ Itens de uma limpeza (`operation_items`, sem colunas novas):
 | `state` | `pending → publishing` (intenção gravada) `→ published` (foi para a Lixeira) ou `failed` (grupo pulado, com o motivo) |
 
 O arquivo que foi para a Lixeira fica no catálogo com `availability = 'missing'` (o próximo escaneamento o encontra de novo se for restaurado).
+
+## Migrações atômicas (2026-12-05, 1.3.0-beta.11)
+
+O drift não põe `onUpgrade` numa transação e grava `user_version` só depois. Desde a 1.3.0-beta.11, `CatalogDatabase` desliga as chaves estrangeiras, roda todos os passos, confere `PRAGMA foreign_key_check` e grava `PRAGMA user_version` **dentro de uma transação só**: ou o catálogo fica inteiro na versão nova, ou nada muda. Uma migração recusada fecha o arquivo (`Catalog.open`).

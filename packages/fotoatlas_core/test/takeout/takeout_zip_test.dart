@@ -146,6 +146,32 @@ void main() {
     final tmp = Directory(p.join(env.volumeDir.path, 'HD', '.fotoatlas-tmp'));
     expect(tmp.existsSync() ? tmp.listSync() : const [], isEmpty);
   });
+
+  test('origem do zip desconectada no meio: pausa (não "falhou"); conectada de novo, termina', () async {
+    final env = await TestEnv.open(tools: ExternalTools.none);
+    env.write('Downloads/takeout-y-001.zip', zipOf({'Takeout/Google Fotos/y.jpg': bytes(6, 3000)}));
+    final downloads = await env.addFolder('Downloads', name: 'Downloads');
+    final hd = await env.addFolder('HD', name: 'HD');
+    await env.scan(downloads);
+    await env.scan(hd);
+    final preview = await env.core.takeoutZips.preview(await env.core.takeoutZips.find(), destSourceId: hd);
+    // A pasta (o disco) dos zips sai antes de a extração começar.
+    final dir = Directory(p.join(env.volumeDir.path, 'Downloads'));
+    final away = Directory('${dir.path}_fora');
+    dir.renameSync(away.path);
+    final op = await env.core.copies.start(preview);
+    await env.core.copies.waitIdle();
+    var view = (await env.core.copies.view(op))!;
+    // Antes: o item virava "falhou" com "Não foi possível ler o zip".
+    expect(view.status, OpStatus.paused);
+    expect(view.failed, 0);
+    expect(view.pauseReason, contains('origem foi desconectada'));
+    away.renameSync(dir.path);
+    await env.core.copies.resume(op);
+    await env.core.copies.waitIdle();
+    view = (await env.core.copies.view(op))!;
+    expect((view.status, view.published, view.failed), (OpStatus.completed, 1, 0));
+  });
 }
 
 int _indexOf(List<int> haystack, List<int> needle) {

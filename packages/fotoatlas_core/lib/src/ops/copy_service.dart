@@ -460,6 +460,20 @@ class CopyService {
           (srcSha, bytes) = (sha256, n);
           onBytes(n);
         case ZipPullFailed(:final code, :final message):
+          // Como numa cópia comum (revisão de 2026-12-05): destino sem espaço ou
+          // fora e origem desconectada pausam (regra 9); só o que é do próprio
+          // zip (entrada sumiu, CRC, zip ilegível com a origem lá) falha.
+          if (code == 'dest_write') {
+            final full = _reallyFull(root, item.expectedSize);
+            await _discardAndRequeue(op.id, item.id, ItemState.copying, part, message);
+            return full
+                ? const _Pause('O disco de destino ficou sem espaço. Libere espaço e toque em Continuar.')
+                : _Pause(destProblem(root, 'gravar o arquivo temporário', null));
+          }
+          if (!directoryAccessible(srcRoot)) {
+            await _discardAndRequeue(op.id, item.id, ItemState.copying, part, message);
+            return const _Pause('A origem foi desconectada no meio da cópia. Conecte-a e toque em Continuar.');
+          }
           deleteOwnPart(part);
           await _transition(op.id, item.id, ItemState.copying, ItemState.failed, set: _err(code, message));
           return const _Next();

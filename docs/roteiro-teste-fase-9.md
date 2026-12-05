@@ -17,8 +17,9 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 | h. O componente dos celulares volta sozinho depois de cair | `1.3.0-beta.7` | pronto para testar |
 | i. Correções do teste de dezembro (mapa, Parecidas, seleção, filtros, Pergunte) | `1.3.0-beta.9` | pronto para testar |
 | j. Cópia para um HD inteiro que travava, e ajustes do teste da beta.9 | `1.3.0-beta.10` | pronto para testar (j.1 e j.4–j.9 automáticos) |
+| k. Correções de segurança de uma revisão de código (migração, Lixeira, zip) | `1.3.0-beta.11` | automático (sem passo manual) |
 
-**Para o teste de dezembro, use a `1.3.0-beta.10`:** ela traz tudo da tabela, com as correções pedidas no teste de dezembro (item i) e no teste da beta.9 (item j). A beta.7 corrigiu uma falha das betas anteriores (e da 1.2.1): se o componente que lê os celulares caísse, ele não voltava mais até fechar o FotoAtlas. A beta.8 faz o backup do item f valer para qualquer origem, não só celular. Nos comandos abaixo, onde estiver `v1.3.0-beta.N`, `v1.3.0-beta.7`, `v1.3.0-beta.8` ou `v1.3.0-beta.9`, use `v1.3.0-beta.10`.
+**Para o teste de dezembro, use a `1.3.0-beta.11`** (a beta.10 mais as correções do item k, que só agem em falhas e não mudam nada que você vê): ela traz tudo da tabela, com as correções pedidas no teste de dezembro (item i) e no teste da beta.9 (item j). A beta.7 corrigiu uma falha das betas anteriores (e da 1.2.1): se o componente que lê os celulares caísse, ele não voltava mais até fechar o FotoAtlas. A beta.8 faz o backup do item f valer para qualquer origem, não só celular. Nos comandos abaixo, onde estiver `v1.3.0-beta.N`, `v1.3.0-beta.7`, `v1.3.0-beta.8`, `v1.3.0-beta.9` ou `v1.3.0-beta.10`, use `v1.3.0-beta.11`.
 
 ## Antes de começar
 
@@ -479,6 +480,12 @@ Clique em **Continuar**: "A cópia continuou (hh:mm:ss)." e a tarefa termina "Co
 > **[automático]** Tudo o que aparece no passo 1: nada marcado, o "HD" saindo das origens, a pasta escolhida desligada com o motivo, a troca de destino e o disco do Windows fora dos destinos e com o aviso como origem (capturas `j9-*`). No teste automático, o `C:\` é simulado (uma pasta do temp marcada como disco do Windows) e a janela "Escolher uma pasta…" do Windows é trocada pela resposta da pasta, para nunca tocar no seu disco. **Para você olhar:** a janela de verdade do "Escolher uma pasta…" e o `C:\` de verdade cadastrado (sem escanear), como descrito acima.
 
 **j.10. A tarefa travada do uso real** (no FotoAtlas instalado, com o catálogo de verdade, depois de instalar a beta.10): em **Tarefas**, a cópia para "LuccaHD › Trilhas" pausada pela beta.8 continua com **Continuar**, sem recomeçar e sem duplicar. Passo a passo na conversa da beta.10.
+
+## k. Correções de segurança de uma revisão de código (1.3.0-beta.11)
+
+Uma revisão de código focada em segurança dos arquivos achou casos raros, todos de falha (disco que sai, componente que cai, energia que acaba), em que o FotoAtlas podia registrar algo diferente do que aconteceu no disco ou deixar o catálogo sem abrir. Todos foram corrigidos e cada um tem teste automático; nada muda no uso normal. Detalhes no `CHANGELOG.md` (`1.3.0-beta.11`).
+
+> **[automático]** Sem passo manual: as falhas são simuladas nos testes do core (migração que falha no meio, Lixeira que não responde ou não confirma, disco fora na recuperação, Continuar sem o componente, origem do zip desconectada).
 
 ## Resultado
 

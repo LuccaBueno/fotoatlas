@@ -50,3 +50,9 @@ O CHECK de `operations.kind` ganha `'dedupe_trash'`. O SQLite não muda CHECK no
 - Desfazer é pela Lixeira do Windows ("Restaurar"); o FotoAtlas não restaura sozinho. Depois de restaurar, o próximo escaneamento encontra o arquivo de novo.
 - Pendrive e cartão de memória ficam de fora por padrão (sem Lixeira no Windows); um HD externo cuja Lixeira esteja desligada é recusado pelo helper.
 - Catálogo v11: um catálogo aberto pela 1.3.0-beta.5 não abre nas betas anteriores (elas recusam catálogo mais novo, sem modificá-lo).
+
+## Atualização (2026-12-05, revisão de segurança, 1.3.0-beta.11)
+- Recuperação: `publishing` vira `published` só com `ERROR_FILE_NOT_FOUND`/`ERROR_PATH_NOT_FOUND` e o disco acessível; qualquer outra resposta deixa o item a caminho e pausa (regras 9 e 10). No lugar do arquivo uma pasta: `recycle_unconfirmed`.
+- Helper que cai ou estoura o prazo no `files.recycle`: o item fica `publishing` e o Continuar decide pelo disco (o Shell pode ter enviado antes).
+- `not_recycled` do helper vira `RecycleRefusal.unconfirmed`: item `failed` (`recycle_unconfirmed`), instância `missing` e o aviso para conferir a Lixeira.
+- `_runOp` pausa sem a Lixeira disponível antes de mexer em qualquer item.

@@ -25,6 +25,10 @@ enum RecycleRefusal {
   /// A Lixeira não está disponível agora (o helper caiu ou não iniciou).
   unavailable,
 
+  /// O arquivo saiu da pasta, mas o Windows não confirmou que ele foi para a
+  /// Lixeira (pode ter sido apagado de vez). Precisa da atenção do usuário.
+  unconfirmed,
+
   /// Outro erro do Windows.
   error,
 }
@@ -72,6 +76,8 @@ class HelperRecycleBin implements RecycleBin {
         'not_found' => RecycleOutcome.refused(RecycleRefusal.missing, e.message),
         'no_recycle_bin' => RecycleOutcome.refused(RecycleRefusal.noRecycleBin, e.message),
         'in_use' => RecycleOutcome.refused(RecycleRefusal.inUse, e.message),
+        // O helper só diz isso quando o arquivo sumiu sem item na Lixeira.
+        'not_recycled' => RecycleOutcome.refused(RecycleRefusal.unconfirmed, e.message),
         'helper_unavailable' ||
         'helper_closed' ||
         'timeout' ||
