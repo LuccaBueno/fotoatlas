@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../widgets/backup_state.dart';
 import 'ask.dart';
 import 'providers.dart';
+import 'shell.dart' show devicesDestination;
 
 /// Ajuda curta de cada tela (botão "?"): o que é, o que dá para fazer e o
 /// significado das cores e dos selos (spec §3.1).
@@ -24,12 +25,38 @@ class HelpTopic {
 const helpTopics = [
   HelpTopic('Início', 'Um resumo do que tem e do que não tem backup em todos os seus dispositivos.', [
     'Ver quantas fotos e vídeos estão sem backup (só em 1 lugar).',
+    'Ver a saúde do backup: em quantos lugares estão as fotos e se há cópia fora de casa.',
     'Clicar num número (ex.: "sem backup") para ver esses arquivos na Biblioteca, já filtrados.',
     'Acompanhar a conferência do conteúdo e o escaneamento.',
     'Fazer backup para um HD com o assistente — do celular, de pastas do PC, de outro HD, pendrive ou cartão (passo a passo; dá para pausar e continuar).',
     'Ir direto para os dispositivos ou para a comparação.',
     'Ver avisos de arquivos possivelmente corrompidos e de discos que não são verificados há tempo.',
   ], backupLegend: true),
+  HelpTopic(
+    'Saúde do backup',
+    'Em quantos lugares está cada foto e vídeo e se há cópia fora de casa (a regra 3-2-1: 3 cópias, em 2 tipos de '
+        'lugar, 1 fora de casa). Um lugar é um disco (um HD, o disco do PC) ou um celular; duas pastas no mesmo HD '
+        'são um lugar só. Esta tela só lê o catálogo: nada é copiado, movido ou apagado.',
+    [
+      'Ver quantas fotos e vídeos estão só em 1 lugar, em 2, em 3 ou mais, e quantas têm cópia fora de casa.',
+      'Clicar num número para ver esses arquivos na Biblioteca, já filtrados.',
+      'Marcar onde cada dispositivo fica: em casa, guardado fora de casa ou nuvem ("Onde fica").',
+      'Ver "O que o FotoAtlas ainda não sabe": enquanto houver algo para conferir ou escanear, ele não diz que está '
+          'tudo seguro.',
+      'Ver cada dispositivo, inclusive os desconectados (contam pelo que tinham na última leitura, com a data).',
+    ],
+    extraLegend: [
+      (Icons.error_outline, 'Só em 1 lugar', 'Sem backup: se esse disco ou celular falhar, elas se perdem.'),
+      (Icons.looks_two_outlined, 'Em 2 lugares', 'Têm backup, mas tudo fica em casa.'),
+      (Icons.check_circle_outline, 'Em 3 ou mais lugares', 'Bem protegidas, mas tudo fica em casa.'),
+      (Icons.verified_user_outlined, 'Com cópia fora de casa', 'Pelo menos uma cópia fora de casa ou na nuvem.'),
+      (
+        Icons.hourglass_top,
+        'Ainda conferindo',
+        'O conteúdo ainda não foi conferido: não entra em nenhuma conta até terminar.',
+      ),
+    ],
+  ),
   HelpTopic(
     'Biblioteca',
     'Todas as suas fotos e vídeos juntos, na ordem em que foram tirados — de todos os dispositivos ao mesmo tempo. '
@@ -389,7 +416,7 @@ class _FirstRunGuideState extends State<_FirstRunGuide> {
         if (_page > 0) TextButton(onPressed: () => setState(() => _page--), child: const Text('Voltar')),
         FilledButton(
           key: const ValueKey('guide-next'),
-          onPressed: () => last ? Navigator.pop(context, 2) : setState(() => _page++),
+          onPressed: () => last ? Navigator.pop(context, devicesDestination) : setState(() => _page++),
           child: Text(last ? 'Começar: adicionar dispositivo' : 'Avançar'),
         ),
       ],

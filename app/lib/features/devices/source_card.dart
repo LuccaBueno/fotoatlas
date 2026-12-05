@@ -9,6 +9,7 @@ import '../../l10n/strings.dart';
 import '../../widgets/count_link.dart';
 import '../../widgets/backup_state.dart';
 import '../../widgets/connection_badge.dart';
+import '../health/health_ui.dart' show PlaceSelector;
 import '../integrity/integrity_ui.dart';
 import '../reorg/reorg_wizard.dart';
 import 'scan_dialog.dart';
@@ -56,6 +57,8 @@ class SourceCard extends ConsumerWidget {
                           children: [
                             ConnectionBadge(s.state),
                             if (s.displayPath != null) Text(s.displayPath!, style: theme.textTheme.bodySmall),
+                            // Saúde do backup (Fase 10): em casa, fora de casa ou nuvem.
+                            PlaceSelector(source: s),
                             if (s.isPhone)
                               Text(
                                 [

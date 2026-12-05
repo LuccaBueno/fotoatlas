@@ -5,6 +5,7 @@ import 'catalog/catalog.dart';
 import 'catalog/catalog_backup.dart';
 import 'compare/compare_service.dart';
 import 'coverage/coverage_service.dart';
+import 'health/health_service.dart';
 import 'dedupe/dedupe_service.dart';
 import 'devices/devices.dart';
 import 'hash/hash_service.dart';
@@ -38,6 +39,7 @@ class FotoAtlasCore {
     required this.scans,
     required this.hashes,
     required this.coverage,
+    required this.health,
     required this.compare,
     required this.backups,
     required this.metadata,
@@ -67,6 +69,9 @@ class FotoAtlasCore {
 
   /// Duplicatas e níveis de cobertura.
   final CoverageService coverage;
+
+  /// Saúde do backup: em quantos lugares está cada foto (ADR 0030).
+  final HealthService health;
 
   /// Comparação A × B com escopo livre e escopos salvos.
   final CompareService compare;
@@ -293,6 +298,7 @@ class FotoAtlasCore {
         scans: scans,
         hashes: hashes,
         coverage: CoverageService(catalog.db),
+        health: HealthService(catalog.db, sources),
         compare: CompareService(catalog.db, sources),
         backups: CatalogBackupService(catalog.db, resolvedPaths.catalogPath),
         metadata: metadata,

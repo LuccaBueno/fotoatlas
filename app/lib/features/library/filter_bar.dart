@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../l10n/format.dart';
 import '../../l10n/strings.dart';
 import '../../widgets/backup_state.dart';
+import '../health/health_ui.dart' show healthBandIcon, healthBandLabel;
 import 'library_controller.dart';
 import 'library_strings.dart';
 
@@ -201,6 +202,17 @@ class FilterBar extends ConsumerWidget {
             selected: true,
             showCheckmark: false,
             onDeleted: () => c.setCondition(null, FilterKind.coverage),
+            deleteButtonTooltipMessage: 'Tirar este filtro',
+          ),
+        // Vindo de um número da Saúde do backup (Fase 10).
+        if (f.of(FilterKind.places) case final places?)
+          InputChip(
+            key: const ValueKey('chip-places'),
+            avatar: Icon(healthBandIcon(HealthBand.fromSql('${places.values.first}')), size: 18),
+            label: Text(conditionLabel(places)),
+            selected: true,
+            showCheckmark: false,
+            onDeleted: () => c.setCondition(null, FilterKind.places),
             deleteButtonTooltipMessage: 'Tirar este filtro',
           ),
         if (!f.isEmpty) ...[
@@ -728,6 +740,7 @@ String conditionLabel(FilterCondition c) => switch (c.kind) {
   FilterKind.area => 'Área do mapa',
   FilterKind.coverage =>
     'Situação: ${c.values.map((v) => backupStateLabel(BackupState.values.byName('$v'))).join(', ')}',
+  FilterKind.places => 'Lugares: ${c.values.map((v) => healthBandLabel(HealthBand.fromSql('$v'))).join(', ')}',
 };
 
 /// Construtor avançado: todas (E) ou qualquer (OU) condição, cada uma com NÃO.

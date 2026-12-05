@@ -11,6 +11,7 @@ import 'shell.dart';
 enum AskAction {
   backup('Fazer backup para um HD'),
   home('Abrir o Início'),
+  health('Abrir a Saúde do backup'),
   library('Abrir a Biblioteca'),
   devices('Abrir Dispositivos'),
   compare('Abrir Comparar'),
@@ -254,6 +255,48 @@ const askAnswers = [
     ['google', 'takeout', 'google fotos', 'json', 'zip'],
     AskAction.devices,
   ),
+  AskAnswer(
+    'saude',
+    'Minhas fotos estão seguras? Em quantos lugares elas estão?',
+    'Abra "Saúde do backup" no menu lateral (ou o cartão no Início). Ele mostra quantas fotos e vídeos estão só em 1 '
+        'lugar (sem backup), em 2, em 3 ou mais, e quantos têm cópia fora de casa. Um lugar é um disco (um HD, o disco '
+        'do PC) ou um celular: duas pastas no mesmo HD são um lugar só. Clique num número para ver os arquivos. '
+        'Enquanto houver arquivo sem conferir ou dispositivo sem escanear, o FotoAtlas não diz que está tudo seguro.',
+    [
+      'seguras',
+      'seguro',
+      'segura',
+      'protegidas',
+      'saude',
+      'lugares',
+      'quantos lugares',
+      'quantas copias',
+      'estao seguras',
+      'perder fotos',
+      'perder minhas fotos',
+    ],
+    AskAction.health,
+  ),
+  AskAnswer(
+    'regra-321',
+    'O que é a regra 3-2-1?',
+    'É o conselho clássico de backup: 3 cópias de cada foto, em 2 tipos de lugar diferentes, e 1 delas fora de casa. '
+        'Na "Saúde do backup", "Em 3 ou mais lugares" com "Com cópia fora de casa" é a regra completa. Para ter a '
+        'cópia fora de casa, copie para um HD que fica guardado em outro lugar (ou uma pasta de nuvem) e marque-o em '
+        '"Onde fica".',
+    ['321', '3-2-1', 'regra', 'tres copias', '3 copias'],
+    AskAction.health,
+  ),
+  AskAnswer(
+    'fora-de-casa',
+    'O que é "guardado fora de casa" e "nuvem" em "Onde fica"?',
+    'Em Dispositivos (ou na Saúde do backup), cada dispositivo tem "Onde fica": Em casa (padrão), Guardado fora de '
+        'casa (ex.: um HD na casa de um parente ou no trabalho) ou Nuvem (uma pasta sincronizada, como o OneDrive). '
+        'É só uma marcação no catálogo: o FotoAtlas não acessa a internet nem muda nada no dispositivo. Uma cópia fora '
+        'de casa protege as fotos de um incêndio ou de um roubo.',
+    ['fora de casa', 'guardado fora', 'nuvem', 'onedrive', 'onde fica', 'outro lugar', 'casa de parente'],
+    AskAction.health,
+  ),
 ];
 
 /// Tira acentos e deixa minúsculo ("Cópia" → "copia").
@@ -401,6 +444,8 @@ void runAskAction(BuildContext context, WidgetRef ref, AskAction action) {
       showPromises(host);
     case AskAction.home:
       nav.select(0);
+    case AskAction.health:
+      nav.select(healthDestination);
     case AskAction.library:
       nav.select(libraryDestination);
     case AskAction.devices:

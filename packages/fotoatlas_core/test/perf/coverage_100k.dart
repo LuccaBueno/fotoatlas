@@ -53,6 +53,15 @@ void main() {
     final coverageMs = sw.elapsedMilliseconds;
     expect(report.overall.totalFiles, greaterThan(50000));
 
+    // Saúde do backup (ADR 0030): mesma base, contagem em lugares (disco físico).
+    sw.reset();
+    final health = await env.core.health.report();
+    final healthMs = sw.elapsedMilliseconds;
+    // Celular e Backup no mesmo disco: 1..26666 em 1 lugar; 26667..53334 no HD2 também (2 lugares);
+    // 53335..60000 só no HD2.
+    expect(health.overall.filesIn(HealthBand.one), 26666 + 6666);
+    expect(health.overall.filesIn(HealthBand.two), 26668);
+
     sw.reset();
     final a = Scope([ScopeEntry(s1)]);
     final b = Scope([ScopeEntry(s2), ScopeEntry(s3)]);
@@ -68,8 +77,11 @@ void main() {
     expect(page, hasLength(200));
 
     // ignore: avoid_print
-    print('cobertura: $coverageMs ms · comparação: $compareMs ms · página da lista: $pageMs ms (100.002 arquivos)');
+    print(
+      'cobertura: $coverageMs ms · saúde do backup: $healthMs ms · comparação: $compareMs ms · página da lista: $pageMs ms (100.002 arquivos)',
+    );
     expect(coverageMs, lessThan(5000));
+    expect(healthMs, lessThan(5000));
     expect(compareMs, lessThan(5000));
     expect(pageMs, lessThan(5000));
   });

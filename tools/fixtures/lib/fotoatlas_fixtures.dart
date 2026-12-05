@@ -735,3 +735,39 @@ void generateDedupeDemo(String outDir) {
     sleep(const Duration(milliseconds: 20));
   }
 }
+
+/// Demonstração da "Saúde do backup" (Fase 10): as mesmas fotos em pastas que
+/// fazem o papel do PC, de um HD de backup e de uma pasta de nuvem.
+///
+///     PC/Fotos/IMG_5001..5006.JPG     → 6 fotos
+///     HD de backup/IMG_5001..5004.JPG → 4 delas (as mesmas) + IMG_5010.JPG só aqui
+///     OneDrive/IMG_5001..5002.JPG     → 2 delas
+///
+/// Na demonstração, as três pastas ficam no mesmo disco do PC: contam como um
+/// lugar só (é o que o painel ensina). Marcando "OneDrive" como Nuvem, as duas
+/// que estão nela passam a ter cópia em outro lugar, fora de casa. Nada vem de
+/// fotos reais.
+void generateHealthDemo(String outDir) {
+  assertAllowedOutput(outDir);
+  final dir = Directory(outDir);
+  if (dir.existsSync() && dir.listSync().isNotEmpty) {
+    throw StateError('A pasta de saída precisa estar vazia: $outDir');
+  }
+  Uint8List photo(int n, DateTime at) =>
+      jpegWithExif(ExifSpec(dateTimeOriginal: at, make: 'Motorola', model: 'moto g', color: n, uniqueId: 'saude-$n'));
+  void write(String rel, Uint8List bytes, DateTime at) {
+    final f = File(p.join(outDir, rel));
+    f.parent.createSync(recursive: true);
+    f
+      ..writeAsBytesSync(bytes)
+      ..setLastModifiedSync(at);
+  }
+
+  for (final n in [5001, 5002, 5003, 5004, 5005, 5006, 5010]) {
+    final at = DateTime(2024, 10, 1 + (n % 10), 9 + n % 7, 30);
+    final bytes = photo(n, at);
+    if (n != 5010) write('PC/Fotos/IMG_$n.JPG', bytes, at);
+    if (n <= 5004 || n == 5010) write('HD de backup/IMG_$n.JPG', bytes, at);
+    if (n <= 5002) write('OneDrive/IMG_$n.JPG', bytes, at);
+  }
+}

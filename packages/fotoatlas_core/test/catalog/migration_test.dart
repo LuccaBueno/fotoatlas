@@ -13,16 +13,16 @@ import '../support/temp.dart';
 void main() {
   final verifier = SchemaVerifier(GeneratedHelper());
 
-  test('v1 a v10 → v11: schema final igual ao de um catálogo novo', () async {
-    for (final from in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+  test('v1 a v11 → v12: schema final igual ao de um catálogo novo', () async {
+    for (final from in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
       final schema = await verifier.schemaAt(from);
       final db = CatalogDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 11);
+      await verifier.migrateAndValidate(db, 12);
       await db.close();
     }
   });
 
-  test('v1 → v11 pelo Catalog.open: backup antes, dados preservados, colunas novas', () async {
+  test('v1 → v12 pelo Catalog.open: backup antes, dados preservados, colunas novas', () async {
     final home = await createTestTemp();
     final path = p.join(home.path, 'catalog.db');
     final schema = await verifier.schemaAt(1);
@@ -42,13 +42,14 @@ void main() {
     final catalog = await Catalog.open(path);
     addTearDown(catalog.close);
     final db = catalog.db;
-    expect((await db.customSelect('PRAGMA user_version').getSingle()).data.values.single, 11);
+    expect((await db.customSelect('PRAGMA user_version').getSingle()).data.values.single, 12);
     final row = await db.customSelect('SELECT name, hash_error, device_object_id FROM file_instances').getSingle();
     expect(row.read<String>('name'), 'a.jpg');
     expect(row.readNullable<String>('hash_error'), isNull);
     expect(row.readNullable<String>('device_object_id'), isNull);
-    final source = await db.customSelect('SELECT device_serial, device_platform FROM sources').getSingle();
+    final source = await db.customSelect('SELECT device_serial, device_platform, place FROM sources').getSingle();
     expect(source.readNullable<String>('device_serial'), isNull);
+    expect(source.read<String>('place'), 'home');
     expect(await db.select(db.savedScopes).get(), isEmpty);
     final backups = Directory(p.join(home.path, 'backups')).listSync().map((f) => p.basename(f.path));
     expect(backups.where((n) => n.startsWith('pre-migracao-v1-')), hasLength(1));
@@ -349,5 +350,40 @@ void main() {
     );
     final backups = Directory(p.join(home.path, 'backups')).listSync().map((f) => p.basename(f.path));
     expect(backups.where((n) => n.startsWith('pre-migracao-v10-')), hasLength(1));
+  });
+
+  test('v11 → v12: fontes preservadas, todas "em casa"; só em casa, fora de casa ou nuvem', () async {
+    final home = await createTestTemp();
+    final path = p.join(home.path, 'catalog.db');
+    final schema = await verifier.schemaAt(11);
+    schema.rawDatabase
+      ..execute(
+        "INSERT INTO sources (id, name, kind, root_rel_path, connected, created_at, updated_at, device_serial) "
+        "VALUES ('s1', 'HD', 'external_hd', '', 0, 1, 1, NULL), ('p1', 'Celular', 'phone', '', 0, 2, 2, 'ABC')",
+      )
+      ..execute(
+        "INSERT INTO file_instances (id, source_id, rel_path, dir_rel_path, name, ext, size_bytes) "
+        "VALUES (7, 's1', 'a.jpg', '', 'a.jpg', 'jpg', 10)",
+      )
+      ..execute('PRAGMA user_version = 11')
+      ..execute('VACUUM INTO ?', [path]);
+    schema.rawDatabase.close();
+
+    final catalog = await Catalog.open(path);
+    addTearDown(catalog.close);
+    final db = catalog.db;
+    expect((await db.customSelect('PRAGMA user_version').getSingle()).data.values.single, 12);
+    final rows = await db.customSelect('SELECT id, name, kind, device_serial, place FROM sources ORDER BY id').get();
+    expect(rows.map((r) => r.data), [
+      {'id': 'p1', 'name': 'Celular', 'kind': 'phone', 'device_serial': 'ABC', 'place': 'home'},
+      {'id': 's1', 'name': 'HD', 'kind': 'external_hd', 'device_serial': null, 'place': 'home'},
+    ]);
+    expect((await db.customSelect('SELECT COUNT(*) AS n FROM file_instances').getSingle()).read<int>('n'), 1);
+    await db.customStatement("UPDATE sources SET place = 'offsite' WHERE id = 's1'");
+    await db.customStatement("UPDATE sources SET place = 'cloud' WHERE id = 'p1'");
+    await expectLater(db.customStatement("UPDATE sources SET place = 'garagem' WHERE id = 's1'"), throwsA(anything));
+    expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
+    final backups = Directory(p.join(home.path, 'backups')).listSync().map((f) => p.basename(f.path));
+    expect(backups.where((n) => n.startsWith('pre-migracao-v11-')), hasLength(1));
   });
 }

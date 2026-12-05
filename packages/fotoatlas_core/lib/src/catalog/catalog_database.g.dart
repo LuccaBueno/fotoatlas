@@ -1050,6 +1050,16 @@ class Sources extends Table with TableInfo<Sources, SourceRow> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _placeMeta = const VerificationMeta('place');
+  late final GeneratedColumn<String> place = GeneratedColumn<String>(
+    'place',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'home\' CHECK (place IN (\'home\', \'offsite\', \'cloud\'))',
+    defaultValue: const CustomExpression('\'home\''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1075,6 +1085,7 @@ class Sources extends Table with TableInfo<Sources, SourceRow> {
     forgottenAt,
     deviceSerial,
     devicePlatform,
+    place,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1185,6 +1196,9 @@ class Sources extends Table with TableInfo<Sources, SourceRow> {
         devicePlatform.isAcceptableOrUnknown(data['device_platform']!, _devicePlatformMeta),
       );
     }
+    if (data.containsKey('place')) {
+      context.handle(_placeMeta, place.isAcceptableOrUnknown(data['place']!, _placeMeta));
+    }
     return context;
   }
 
@@ -1217,6 +1231,7 @@ class Sources extends Table with TableInfo<Sources, SourceRow> {
       forgottenAt: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}forgotten_at']),
       deviceSerial: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}device_serial']),
       devicePlatform: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}device_platform']),
+      place: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}place'])!,
     );
   }
 
@@ -1255,6 +1270,10 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
 
   /// v3: serial do celular (identidade)
   final String? devicePlatform;
+
+  /// v3: android | iphone | camera | other
+  /// v12 (ADR 0030): onde o dispositivo fica guardado, para a saúde do backup.
+  final String place;
   const SourceRow({
     required this.id,
     required this.name,
@@ -1279,6 +1298,7 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
     this.forgottenAt,
     this.deviceSerial,
     this.devicePlatform,
+    required this.place,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1338,6 +1358,7 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
     if (!nullToAbsent || devicePlatform != null) {
       map['device_platform'] = Variable<String>(devicePlatform);
     }
+    map['place'] = Variable<String>(place);
     return map;
   }
 
@@ -1366,6 +1387,7 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
       forgottenAt: forgottenAt == null && nullToAbsent ? const Value.absent() : Value(forgottenAt),
       deviceSerial: deviceSerial == null && nullToAbsent ? const Value.absent() : Value(deviceSerial),
       devicePlatform: devicePlatform == null && nullToAbsent ? const Value.absent() : Value(devicePlatform),
+      place: Value(place),
     );
   }
 
@@ -1395,6 +1417,7 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
       forgottenAt: serializer.fromJson<int?>(json['forgotten_at']),
       deviceSerial: serializer.fromJson<String?>(json['device_serial']),
       devicePlatform: serializer.fromJson<String?>(json['device_platform']),
+      place: serializer.fromJson<String>(json['place']),
     );
   }
   @override
@@ -1424,6 +1447,7 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
       'forgotten_at': serializer.toJson<int?>(forgottenAt),
       'device_serial': serializer.toJson<String?>(deviceSerial),
       'device_platform': serializer.toJson<String?>(devicePlatform),
+      'place': serializer.toJson<String>(place),
     };
   }
 
@@ -1451,6 +1475,7 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
     Value<int?> forgottenAt = const Value.absent(),
     Value<String?> deviceSerial = const Value.absent(),
     Value<String?> devicePlatform = const Value.absent(),
+    String? place,
   }) => SourceRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1475,6 +1500,7 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
     forgottenAt: forgottenAt.present ? forgottenAt.value : this.forgottenAt,
     deviceSerial: deviceSerial.present ? deviceSerial.value : this.deviceSerial,
     devicePlatform: devicePlatform.present ? devicePlatform.value : this.devicePlatform,
+    place: place ?? this.place,
   );
   SourceRow copyWithCompanion(SourcesCompanion data) {
     return SourceRow(
@@ -1501,6 +1527,7 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
       forgottenAt: data.forgottenAt.present ? data.forgottenAt.value : this.forgottenAt,
       deviceSerial: data.deviceSerial.present ? data.deviceSerial.value : this.deviceSerial,
       devicePlatform: data.devicePlatform.present ? data.devicePlatform.value : this.devicePlatform,
+      place: data.place.present ? data.place.value : this.place,
     );
   }
 
@@ -1529,7 +1556,8 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
           ..write('updatedAt: $updatedAt, ')
           ..write('forgottenAt: $forgottenAt, ')
           ..write('deviceSerial: $deviceSerial, ')
-          ..write('devicePlatform: $devicePlatform')
+          ..write('devicePlatform: $devicePlatform, ')
+          ..write('place: $place')
           ..write(')'))
         .toString();
   }
@@ -1559,6 +1587,7 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
     forgottenAt,
     deviceSerial,
     devicePlatform,
+    place,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1586,7 +1615,8 @@ class SourceRow extends DataClass implements Insertable<SourceRow> {
           other.updatedAt == this.updatedAt &&
           other.forgottenAt == this.forgottenAt &&
           other.deviceSerial == this.deviceSerial &&
-          other.devicePlatform == this.devicePlatform);
+          other.devicePlatform == this.devicePlatform &&
+          other.place == this.place);
 }
 
 class SourcesCompanion extends UpdateCompanion<SourceRow> {
@@ -1613,6 +1643,7 @@ class SourcesCompanion extends UpdateCompanion<SourceRow> {
   final Value<int?> forgottenAt;
   final Value<String?> deviceSerial;
   final Value<String?> devicePlatform;
+  final Value<String> place;
   final Value<int> rowid;
   const SourcesCompanion({
     this.id = const Value.absent(),
@@ -1638,6 +1669,7 @@ class SourcesCompanion extends UpdateCompanion<SourceRow> {
     this.forgottenAt = const Value.absent(),
     this.deviceSerial = const Value.absent(),
     this.devicePlatform = const Value.absent(),
+    this.place = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SourcesCompanion.insert({
@@ -1664,6 +1696,7 @@ class SourcesCompanion extends UpdateCompanion<SourceRow> {
     this.forgottenAt = const Value.absent(),
     this.deviceSerial = const Value.absent(),
     this.devicePlatform = const Value.absent(),
+    this.place = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -1694,6 +1727,7 @@ class SourcesCompanion extends UpdateCompanion<SourceRow> {
     Expression<int>? forgottenAt,
     Expression<String>? deviceSerial,
     Expression<String>? devicePlatform,
+    Expression<String>? place,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1720,6 +1754,7 @@ class SourcesCompanion extends UpdateCompanion<SourceRow> {
       if (forgottenAt != null) 'forgotten_at': forgottenAt,
       if (deviceSerial != null) 'device_serial': deviceSerial,
       if (devicePlatform != null) 'device_platform': devicePlatform,
+      if (place != null) 'place': place,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1748,6 +1783,7 @@ class SourcesCompanion extends UpdateCompanion<SourceRow> {
     Value<int?>? forgottenAt,
     Value<String?>? deviceSerial,
     Value<String?>? devicePlatform,
+    Value<String>? place,
     Value<int>? rowid,
   }) {
     return SourcesCompanion(
@@ -1774,6 +1810,7 @@ class SourcesCompanion extends UpdateCompanion<SourceRow> {
       forgottenAt: forgottenAt ?? this.forgottenAt,
       deviceSerial: deviceSerial ?? this.deviceSerial,
       devicePlatform: devicePlatform ?? this.devicePlatform,
+      place: place ?? this.place,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1850,6 +1887,9 @@ class SourcesCompanion extends UpdateCompanion<SourceRow> {
     if (devicePlatform.present) {
       map['device_platform'] = Variable<String>(devicePlatform.value);
     }
+    if (place.present) {
+      map['place'] = Variable<String>(place.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1882,6 +1922,7 @@ class SourcesCompanion extends UpdateCompanion<SourceRow> {
           ..write('forgottenAt: $forgottenAt, ')
           ..write('deviceSerial: $deviceSerial, ')
           ..write('devicePlatform: $devicePlatform, ')
+          ..write('place: $place, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15014,6 +15055,7 @@ typedef $SourcesCreateCompanionBuilder = SourcesCompanion Function({
   Value<int?> forgottenAt,
   Value<String?> deviceSerial,
   Value<String?> devicePlatform,
+  Value<String> place,
   Value<int> rowid,
 });
 typedef $SourcesUpdateCompanionBuilder = SourcesCompanion Function({
@@ -15040,6 +15082,7 @@ typedef $SourcesUpdateCompanionBuilder = SourcesCompanion Function({
   Value<int?> forgottenAt,
   Value<String?> deviceSerial,
   Value<String?> devicePlatform,
+  Value<String> place,
   Value<int> rowid,
 });
 
@@ -15168,6 +15211,9 @@ class $SourcesFilterComposer extends Composer<_$CatalogDatabase, Sources> {
 
   ColumnFilters<String> get devicePlatform =>
       $composableBuilder(column: $table.devicePlatform, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => ColumnFilters(column));
 
   $PhysicalDisksFilterComposer get physicalDiskId {
     final $PhysicalDisksFilterComposer composer = $composerBuilder(
@@ -15315,6 +15361,9 @@ class $SourcesOrderingComposer extends Composer<_$CatalogDatabase, Sources> {
   ColumnOrderings<String> get devicePlatform =>
       $composableBuilder(column: $table.devicePlatform, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => ColumnOrderings(column));
+
   $PhysicalDisksOrderingComposer get physicalDiskId {
     final $PhysicalDisksOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -15395,6 +15444,8 @@ class $SourcesAnnotationComposer extends Composer<_$CatalogDatabase, Sources> {
 
   GeneratedColumn<String> get devicePlatform =>
       $composableBuilder(column: $table.devicePlatform, builder: (column) => column);
+
+  GeneratedColumn<String> get place => $composableBuilder(column: $table.place, builder: (column) => column);
 
   $PhysicalDisksAnnotationComposer get physicalDiskId {
     final $PhysicalDisksAnnotationComposer composer = $composerBuilder(
@@ -15517,6 +15568,7 @@ class $SourcesTableManager
                 Value<int?> forgottenAt = const Value.absent(),
                 Value<String?> deviceSerial = const Value.absent(),
                 Value<String?> devicePlatform = const Value.absent(),
+                Value<String> place = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SourcesCompanion(
                 id: id,
@@ -15542,6 +15594,7 @@ class $SourcesTableManager
                 forgottenAt: forgottenAt,
                 deviceSerial: deviceSerial,
                 devicePlatform: devicePlatform,
+                place: place,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -15569,6 +15622,7 @@ class $SourcesTableManager
                 Value<int?> forgottenAt = const Value.absent(),
                 Value<String?> deviceSerial = const Value.absent(),
                 Value<String?> devicePlatform = const Value.absent(),
+                Value<String> place = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SourcesCompanion.insert(
                 id: id,
@@ -15594,6 +15648,7 @@ class $SourcesTableManager
                 forgottenAt: forgottenAt,
                 deviceSerial: deviceSerial,
                 devicePlatform: devicePlatform,
+                place: place,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) =>

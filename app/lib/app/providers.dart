@@ -6,6 +6,7 @@ import 'package:fotoatlas_core/fotoatlas_core.dart';
 import 'backend.dart';
 import 'library_backend.dart';
 import 'dedupe_backend.dart';
+import 'health_backend.dart';
 import 'similar_backend.dart';
 import 'takeout_backend.dart';
 
@@ -219,4 +220,14 @@ final similarStatusProvider = StreamProvider<SimilarStatus>((ref) async* {
   final backend = ref.watch(similarBackendProvider);
   yield backend.status;
   yield* backend.watchStatus();
+});
+
+/// Saúde do backup (Fase 10). Sobrescrito em `main.dart`; sem ele (testes
+/// antigos), o painel e a marcação "Onde fica" não aparecem.
+final healthBackendProvider = Provider<HealthBackend?>((ref) => null);
+
+/// Relatório da saúde do backup (`null` = sem backend ou ainda calculando).
+final healthProvider = StreamProvider<HealthReport?>((ref) {
+  final backend = ref.watch(healthBackendProvider);
+  return backend == null ? Stream.value(null) : backend.watchHealth();
 });

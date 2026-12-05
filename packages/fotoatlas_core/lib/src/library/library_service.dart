@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../catalog/catalog_database.dart';
 import '../coverage/coverage_service.dart';
+import '../health/health_service.dart';
 import '../items/media_items_service.dart';
 import '../metadata/capture_date.dart';
 import '../metadata/effective_dates.dart';
@@ -385,7 +386,13 @@ class LibraryService {
 
   // --- Itens provisórios ("conferindo…") -------------------------------------
 
-  static const _provisionalKinds = {FilterKind.sources, FilterKind.types, FilterKind.extensions, FilterKind.coverage};
+  static const _provisionalKinds = {
+    FilterKind.sources,
+    FilterKind.types,
+    FilterKind.extensions,
+    FilterKind.coverage,
+    FilterKind.places,
+  };
 
   static const _provisionalSql =
       'SELECT fi.id, fi.source_id, fi.name, fi.ext, fi.size_bytes, fi.mtime, s.name AS source_name '
@@ -427,6 +434,8 @@ class LibraryService {
           FilterKind.sources => c.values.map((v) => '$v').contains(source),
           FilterKind.types => c.values.map((v) => '$v').contains(type),
           FilterKind.coverage => c.values.map((v) => '$v').any((inState[r.read<int>('id')] ?? const {}).contains),
+          // Provisório = ainda não conferido.
+          FilterKind.places => c.values.map((v) => '$v').contains(HealthBand.checking.sql),
           _ => c.values.map((v) => '$v'.toLowerCase()).contains(ext),
         };
         if (hit == c.negate) keep = false;

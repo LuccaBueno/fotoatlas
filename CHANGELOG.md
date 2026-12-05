@@ -4,9 +4,25 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.4.0-beta.1] — 2026-12-05 (pré-lançamento)
+
+Primeira etapa da Fase 10 ("Minhas fotos estão seguras?"). Traz tudo da `1.3.0-beta.10`. **O catálogo passa para a versão 12** (uma coluna nova, "Onde fica"); antes de mudar, o FotoAtlas guarda sozinho uma cópia conferida do catálogo (`backups\pre-migracao-v11-<data>.db`). Um catálogo aberto por esta versão não abre mais na 1.3.x. Roteiro de teste: item a de `docs\roteiro-teste-fase-10.md`.
+
+### Adicionado
+- **Saúde do backup** (Início e a tela nova **Saúde** no menu lateral): quantas fotos e vídeos estão **só em 1 lugar**, **em 2 lugares**, **em 3 ou mais** e **com cópia fora de casa** (regra 3-2-1). Um lugar é um disco (um HD, o disco do PC) ou um celular: duas pastas no mesmo HD, ou duas partições do mesmo HD, são um lugar só. Cada número abre a Biblioteca já filtrada (filtro novo "Lugares"). Uma frase diz a próxima ação mais importante ("412 fotos estão só em 1 lugar… → Fazer backup para um HD"). Dispositivos desconectados contam pelo que tinham na última leitura, com a data.
+- **O que o FotoAtlas ainda não sabe:** arquivos ainda não conferidos ou que não puderam ser conferidos, só na nuvem, possivelmente corrompidos, pastas que não puderam ser lidas e dispositivos nunca escaneados ou escaneados só em parte. Enquanto houver algo assim, o FotoAtlas nunca diz que está tudo seguro.
+- **Onde fica** cada dispositivo (cartões de Dispositivos e tela Saúde): Em casa, Guardado fora de casa ou Nuvem. É só uma marcação no catálogo; nada vai para a internet.
+- **Discos não identificados com certeza** (alguns SSDs e caixas de HD não informam o número de série) contam como "talvez o mesmo disco": o painel mostra o mínimo garantido. Na tela Saúde, **É um disco à parte** confirma, com aviso, que um deles é outro disco.
+- Linha de comando: `health` e `sources set-place FONTE home|offsite|cloud`.
+- Pergunte ao FotoAtlas: "minhas fotos estão seguras?", "o que é a regra 3-2-1?" e "o que é guardado fora de casa?".
+- Demonstração: pasta "Saúde do backup" (as mesmas fotos no PC, num HD de backup e numa pasta de nuvem).
+
 ### Testes
-- **Roteiro de teste automático:** os passos j.1 e j.4–j.9 de `docs\roteiro-teste-fase-9.md` (mapa no zoom mínimo, dar a volta, ⛶ e Fiji inteira; Desfazer e "Maior qualidade" no Comparar lado a lado; rodapé da seleção com 4 arquivos; aviso e "Pular" da prévia de cópia; passo 1 e passos 5/6 do assistente de backup, com a pasta nova em vários níveis e a cópia conferida no disco) viraram testes de interface com o app de verdade numa janela e a demonstração sintética (`app\integration_test\roteiro_j_test.dart`). A CI roda esses testes a cada mudança e guarda as capturas de tela de cada passo como artefato (`capturas-roteiro-tentativa-N`). O roteiro marca o que ficou automático e o que continua para o olho humano.
+- **Roteiro de teste automático:** os passos j.1 e j.4–j.9 de `docs\roteiro-teste-fase-9.md` (mapa no zoom mínimo, dar a volta, ⛶ e Fiji inteira; Desfazer e "Maior qualidade" no Comparar lado a lado; rodapé da seleção com 4 arquivos; aviso e "Pular" da prévia de cópia; passo 1 e passos 5/6 do assistente de backup, com a pasta nova em vários níveis e a cópia conferida no disco) viraram testes de interface com o app de verdade numa janela e a demonstração sintética (`app\integration_test\roteiro_j.dart`). A CI roda esses testes a cada mudança e guarda as capturas de tela de cada passo como artefato (`capturas-roteiro-tentativa-N`). O roteiro marca o que ficou automático e o que continua para o olho humano.
 - A CI também roda nos ramos de correção das versões estáveis (`release/1.2.x`, `release/1.3.x`).
+- Os roteiros automáticos rodam por um arquivo de entrada só (`app\integration_test\roteiros_test.dart`): o app é compilado e aberto uma vez.
+- **Roteiro da Fase 10 automático:** os passos a.1–a.6 de `docs\roteiro-teste-fase-10.md` (`app\integration_test\roteiro_fase10.dart`), com capturas de tela.
+- Core: saúde do backup (mesmo disco, partições, disco incerto e confirmado, celular, nuvem, fora de casa, faltando, só na nuvem, corrompido, esquecido, desconectado, pendências, filtro da Biblioteca com RAW+JPEG na pior faixa), migração v11 → v12 e 100 mil arquivos (670 ms).
 
 ## [1.3.0-beta.10] — 2026-11-29 (pré-lançamento)
 

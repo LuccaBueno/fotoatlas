@@ -30,3 +30,10 @@ O objetivo central do usuário é saber o que tem backup e nunca perder uma foto
 - Sem dependência nova. Catálogo v12 não abre na 1.3.x (recusa sem modificar, como sempre).
 - Custo de consulta parecido com o da cobertura; meta de 100 mil conteúdos em menos de 1 s, com teste de desempenho.
 - Risco principal: falsa segurança por catálogo antigo — mitigado pelas datas visíveis, pela regra das pendências e pelo "mínimo garantido".
+
+## Atualização (2026-12-05, implementação da 10.1)
+- Um disco incerto pode ser o mesmo que outro **disco** (ex.: o mesmo HD numa caixa que não informa o número de série), mas nunca um celular nem uma fonte marcada "nuvem": o mínimo garantido só desconta essa possibilidade entre discos (`sure_disks`). Sem isso, no PC do usuário (NVMe com número de série fraco), uma foto no PC e no celular apareceria em 1 lugar.
+- Como o painel pede que o usuário confirme discos e o app não tinha onde fazer isso, a página **Saúde › Por dispositivo** ganhou **É um disco à parte** (com confirmação que explica o risco) para dispositivos de disco incerto; grava só `physical_disks.user_confirmed` (`HealthService.confirmDisk`). Disco incerto não é pendência (o número já é o mínimo garantido).
+- No menu lateral o destino se chama **Saúde** (o título da página é "Saúde do backup"): o rótulo longo alargava o menu e espremia as outras telas.
+- O filtro da Biblioteca (`FilterKind.places`) aparece como o chip "Lugares: …", com X para tirar.
+- Desempenho: 670 ms com 100 mil arquivos (teste `coverage_100k`, limite largo de 5 s como os outros).

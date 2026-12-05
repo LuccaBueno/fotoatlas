@@ -45,6 +45,24 @@ class Win32PathResolver implements PathResolver {
 
 enum SourceState { connected, disconnected, ambiguous }
 
+/// Onde o dispositivo fica guardado (coluna `sources.place`, v12; ADR 0030).
+enum SourcePlace {
+  /// Em casa (padrão).
+  home('home'),
+
+  /// Guardado fora de casa (ex.: um HD na casa de um parente ou no trabalho).
+  offsite('offsite'),
+
+  /// Nuvem: uma pasta que o usuário diz que é sincronizada com a nuvem (ex.:
+  /// OneDrive). O FotoAtlas não consulta serviço nenhum (regra 12).
+  cloud('cloud');
+
+  const SourcePlace(this.sql);
+  final String sql;
+
+  static SourcePlace fromSql(String? v) => values.firstWhere((p) => p.sql == v, orElse: () => home);
+}
+
 /// Fonte pronta para exibição.
 class SourceView {
   const SourceView({
@@ -68,6 +86,7 @@ class SourceView {
     this.deviceSimulated = false,
     this.wholeScannedAt,
     this.scannedFolders = const [],
+    this.place = SourcePlace.home,
   });
 
   final String id;
@@ -107,6 +126,9 @@ class SourceView {
   /// Pastas escaneadas sozinhas depois de [wholeScannedAt] (ou desde sempre,
   /// se a fonte inteira nunca foi escaneada), da mais recente para a mais antiga.
   final List<ScannedFolder> scannedFolders;
+
+  /// Onde o dispositivo fica guardado (saúde do backup, ADR 0030).
+  final SourcePlace place;
 
   /// Só algumas pastas foram escaneadas; o resto da fonte, nunca.
   bool get partlyScanned => wholeScannedAt == null && scannedFolders.isNotEmpty;
@@ -437,6 +459,16 @@ class SourcesService {
     )..where((s) => s.id.equals(id))).write(SourcesCompanion(name: Value(trimmed), updatedAt: Value(nowMs())));
   }
 
+  /// "Onde fica este dispositivo?" (em casa, guardado fora de casa ou nuvem).
+  /// Só a marcação no catálogo; nada no dispositivo muda.
+  Future<void> setPlace(String id, SourcePlace place) async {
+    final n = await (db.update(db.sources)..where((s) => s.id.equals(id) & s.forgottenAt.isNull())).write(
+      SourcesCompanion(place: Value(place.sql), updatedAt: Value(nowMs())),
+    );
+    if (n == 0) throw SourceException('Dispositivo não encontrado.');
+    _stateChanges.add(null);
+  }
+
   /// "Esquecer" só oculta a fonte no catálogo; nenhum arquivo é tocado (regra 8).
   Future<void> forget(String id) async {
     await (db.update(db.sources)..where((s) => s.id.equals(id))).write(
@@ -734,6 +766,7 @@ class SourcesService {
         devicePlatform: row.devicePlatform,
         deviceStatus: phone?.status,
         deviceSimulated: phone?.simulated ?? false,
+        place: SourcePlace.fromSql(row.place),
       );
     }
     return SourceView(
@@ -756,6 +789,7 @@ class SourcesService {
       wholeScannedAt: a.wholeScannedAt,
       scannedFolders: a.scannedFolders,
       candidates: match is Ambiguous ? [for (final c in match.candidates) c.$1] : const [],
+      place: SourcePlace.fromSql(row.place),
     );
   }
 

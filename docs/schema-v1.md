@@ -645,3 +645,14 @@ Itens de uma limpeza (`operation_items`, sem colunas novas):
 | `state` | `pending → publishing` (intenção gravada) `→ published` (foi para a Lixeira) ou `failed` (grupo pulado, com o motivo) |
 
 O arquivo que foi para a Lixeira fica no catálogo com `availability = 'missing'` (o próximo escaneamento o encontra de novo se for restaurado).
+
+## 17. v12 (Fase 10, saúde do backup, 2026-12-05) — mudança aditiva
+
+Migração `v11 → v12` numa transação, depois do backup `pre-migracao-v11-<data>.db`. ADR 0030 (aceita pelo usuário em 2026-12-05).
+
+```sql
+ALTER TABLE sources ADD COLUMN place TEXT NOT NULL DEFAULT 'home'
+  CHECK (place IN ('home','offsite','cloud'));   -- em casa | guardado fora de casa | nuvem
+```
+
+Todas as fontes antigas ficam "em casa". A coluna é só uma marcação ("Onde fica este dispositivo?"): nada no dispositivo muda e nada é consultado na internet. A saúde do backup (`HealthService`) conta cada conteúdo em **lugares** (disco físico confiável ou confirmado; o celular é um disco próprio; uma fonte marcada "nuvem" é um lugar à parte) e usa `place` para a cópia fora de casa. Um catálogo v12 não abre na 1.3.x (recusa sem modificar). O teste `v11 → v12` confere as fontes preservadas, o padrão `home`, o CHECK e o backup antes.

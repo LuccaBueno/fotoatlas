@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../coverage/coverage_service.dart';
+import '../health/health_service.dart';
 
 /// Tipos de condição dos filtros da Biblioteca (spec §10).
 enum FilterKind {
@@ -83,6 +84,11 @@ enum FilterKind {
   /// ([BackupState] pelo nome: single, probable, verified, independent,
   /// unknown), inclusive arquivos ainda não conferidos. Fase 9.
   coverage,
+
+  /// Em quantos lugares (saúde do backup, ADR 0030): [HealthBand] pelo nome
+  /// (checking, one, two, three, offsite). Itens agrupados ficam na pior faixa
+  /// entre os arquivos do grupo; "checking" = ainda não conferidos. Fase 10.
+  places,
 }
 
 /// Períodos do dia pela hora local (spec §10).
@@ -316,6 +322,10 @@ class LibraryFilter {
         // Conferidos; os ainda não conferidos entram como itens provisórios.
         return '$c.id IN (WITH ${CoverageService.instancesCte(mediaOnly: true)} SELECT content_id FROM classified '
             "WHERE content_id IS NOT NULL AND hash_status = 'done' AND state IN ${_in(f.values, vars)})";
+      case FilterKind.places:
+        // Conferidos; os ainda não conferidos ("checking") entram como itens provisórios.
+        return '$c.id IN (WITH ${HealthService.contentBandsCte()}, $_itemBandCte '
+            'SELECT content_id FROM item_band WHERE band IN ${_in(f.values, vars)})';
       case FilterKind.metaError:
         return "$mm.meta_status = 'error'";
       case FilterKind.text:
@@ -328,6 +338,22 @@ class LibraryFilter {
             "OR $mm.moment_id IN (SELECT id FROM moments WHERE name LIKE ? ESCAPE '\\')";
     }
   }
+
+  /// Faixa de cada conteúdo, com o item agrupado (ADR 0024) na pior faixa entre
+  /// os membros (um membro sem faixa, ex. ainda não conferido, conta como 1 lugar).
+  static const _itemBandCte = '''
+      item_band AS (
+        SELECT cb.content_id, cb.band FROM content_band cb
+        WHERE cb.content_id NOT IN (SELECT primary_content_id FROM media_items WHERE split_at IS NULL)
+        UNION ALL
+        SELECT i.primary_content_id,
+          CASE MIN(CASE COALESCE(cb.band, 'one') WHEN 'one' THEN 1 WHEN 'two' THEN 2 WHEN 'three' THEN 3 ELSE 4 END)
+            WHEN 1 THEN 'one' WHEN 2 THEN 'two' WHEN 3 THEN 'three' ELSE 'offsite' END
+        FROM media_items i JOIN media_item_members m ON m.item_id = i.id
+        LEFT JOIN content_band cb ON cb.content_id = m.content_id
+        WHERE i.split_at IS NULL GROUP BY i.primary_content_id
+      )
+      ''';
 
   /// (content_id, copies, disks, state) dos conteúdos conferidos: mesmas
   /// regras da cobertura (cópia = instância `present` de fonte não esquecida;

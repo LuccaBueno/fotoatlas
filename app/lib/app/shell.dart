@@ -5,6 +5,7 @@ import 'package:fotoatlas_core/fotoatlas_core.dart';
 import '../features/compare/compare_page.dart';
 import '../features/dedupe/dedupe_page.dart';
 import '../features/devices/devices_page.dart';
+import '../features/health/health_ui.dart';
 import '../features/home/home_page.dart';
 import '../features/library/library_page.dart';
 import '../features/similar/similar_page.dart';
@@ -25,6 +26,8 @@ class _Destination {
 
 final _destinations = [
   _Destination('Início', Icons.home_outlined, Icons.home, () => const HomePage()),
+  // Rótulo curto: o menu lateral não alarga (o título da página diz "Saúde do backup").
+  _Destination('Saúde', Icons.health_and_safety_outlined, Icons.health_and_safety, () => const HealthPage()),
   _Destination('Biblioteca', Icons.photo_library_outlined, Icons.photo_library, () => const LibraryPage()),
   _Destination('Dispositivos', Icons.storage_outlined, Icons.storage, () => const DevicesPage()),
   _Destination('Comparar', Icons.compare_arrows_outlined, Icons.compare_arrows, () => const ComparePage()),
@@ -35,25 +38,29 @@ final _destinations = [
 ];
 
 /// Índice do destino "Dispositivos" (atalhos do Início).
-const devicesDestination = 2;
+const devicesDestination = 3;
 
 /// Índice do destino "Comparar".
-const compareDestination = 3;
+const compareDestination = 4;
 
 /// Índice do destino "Tarefas".
-const tasksDestination = 6;
+const tasksDestination = 7;
 
 /// Índice do destino "Biblioteca".
-const libraryDestination = 1;
+const libraryDestination = 2;
+
+/// Índice do destino "Saúde do backup" (Fase 10).
+const healthDestination = 1;
 
 /// Índice do destino "Repetidos" (Limpar repetidos).
-const dedupeDestination = 5;
+const dedupeDestination = 6;
 
 /// Índices de "Parecidas" e "Configurações".
-const similarDestination = 4;
-const settingsDestination = 7;
+const similarDestination = 5;
+const settingsDestination = 8;
 
-/// Navegação lateral com as 6 telas da spec (§3.2), "Parecidas" e "Repetidos" (Fase 9).
+/// Navegação lateral com as 6 telas da spec (§3.2), "Parecidas" e "Repetidos" (Fase 9) e
+/// "Saúde do backup" (Fase 10).
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, this.firstRunGuide = false});
 

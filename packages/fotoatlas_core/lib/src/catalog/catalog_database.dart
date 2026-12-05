@@ -9,7 +9,7 @@ part 'catalog_database.g.dart';
 class CatalogDatabase extends _$CatalogDatabase {
   CatalogDatabase(super.e);
 
-  static const int currentSchemaVersion = 11;
+  static const int currentSchemaVersion = 12;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -102,6 +102,10 @@ class CatalogDatabase extends _$CatalogDatabase {
         if (broken.isNotEmpty) {
           throw StateError('Migração v11: ${broken.length} referência(s) quebrada(s) depois de refazer operations.');
         }
+      }
+      if (from < 12) {
+        // Saúde do backup (ADR 0030): só uma coluna nova, com padrão "em casa".
+        await m.addColumn(sources, sources.place);
       }
     },
     beforeOpen: (details) async {

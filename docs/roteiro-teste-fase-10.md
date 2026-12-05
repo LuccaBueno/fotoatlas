@@ -1,0 +1,85 @@
+﻿# Roteiro de teste — Fase 10 ("Minhas fotos estão seguras?")
+
+Roteiro único para testar o que entra nos pré-lançamentos `1.4.0-beta.N`. Ele cresce a cada etapa publicada (10.1 → item a, 10.2 → item b…). Depois do seu teste (e dos ajustes que você pedir), publicamos a **1.4.0 estável**.
+
+Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de demonstração** (fotos sintéticas); nenhuma foto sua é lida.
+
+| Item | Pré-lançamento | Estado |
+| --- | --- | --- |
+| a. Saúde do backup (em quantos lugares estão as fotos, "Onde fica" e o que o FotoAtlas ainda não sabe) | `1.4.0-beta.1` | pronto para testar (a.1–a.6 automáticos) |
+
+## Antes de começar
+
+**Catálogo da demonstração, nunca o de verdade.** A `1.4.0-beta.1` muda o catálogo para a versão 12 (uma coluna nova, "Onde fica"). Antes de mudar, o FotoAtlas guarda sozinho uma cópia conferida em `...\backups\pre-migracao-v11-<data>.db`. Um catálogo aberto por ela **não abre mais na 1.3.x** (a 1.3.x recusa catálogo mais novo, sem modificá-lo). Por isso este roteiro usa só a demonstração.
+
+**Pasta da demonstração:** `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente`. Para começar do zero, com o FotoAtlas fechado:
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\clean-temp.ps1
+```
+
+**Abrir a demonstração a partir do código** (na `v1.4.0-beta.1`):
+```powershell
+cd C:\dev\fotoatlas
+git fetch --tags
+git checkout v1.4.0-beta.1
+powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\run-app.ps1 -DemoPersistente
+```
+No fim, volte para a versão em desenvolvimento:
+```powershell
+cd C:\dev\fotoatlas
+git checkout main
+```
+
+**Passos automáticos.** Os passos marcados com **[automático]** rodam sozinhos a cada mudança no código, na CI: o FotoAtlas de verdade abre numa janela com a mesma demonstração sintética, clica, rola e confere cada número, e salva uma captura de tela por passo (artefato **capturas-roteiro** de cada execução, em GitHub › Actions › a execução › Artifacts). Para rodar no seu computador (não mexa no mouse enquanto roda; leva uns 3 minutos):
+```powershell
+cd C:\dev\fotoatlas\app
+flutter test integration_test -d windows
+Get-ChildItem C:\dev\fotoatlas\app\build\capturas-roteiro
+```
+Nesses passos, no teste manual, basta olhar as capturas ou fazer só o que está em **"Para você olhar"**.
+
+## a. Saúde do backup (1.4.0-beta.1)
+
+A demonstração cria a pasta `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Saúde do backup`, com as mesmas fotos sintéticas em três pastas que fazem o papel do PC, de um HD de backup e de uma pasta de nuvem: `PC\Fotos` (6 fotos), `HD de backup` (4 delas e mais uma só lá) e `OneDrive` (2 delas). Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, cadastre as três e escaneie cada uma (**Tudo**):
+- `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Saúde do backup\PC\Fotos`
+- `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Saúde do backup\HD de backup`
+- `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Saúde do backup\OneDrive`
+
+**a.1. Mesmo disco = um lugar só.** No **Início**, o cartão **Saúde do backup** (se você cadastrou outras pastas da demonstração, os números somam todas; para ver só estas, use o filtro Dispositivo na Biblioteca depois). Como as três pastas ficam no mesmo disco do PC, as 7 fotos aparecem em **Só em 1 lugar**, com a frase "7 fotos e vídeos estão só em 1 lugar… Se esse disco falhar, elas se perdem." e o botão **Fazer backup para um HD**. Embaixo, a explicação do que é um lugar ("duas pastas no mesmo HD são um lugar só").
+> **[automático]** Com só as três pastas cadastradas (captura `a1-inicio-saude-mesmo-disco`).
+
+**a.2. "Onde fica".** Em **Dispositivos**, no cartão de "OneDrive", clique em **Onde fica: Em casa ▾** e escolha **Nuvem** (cada opção explica o que é; nada no dispositivo muda e nada vai para a internet).
+> **[automático]** (captura `a2-onde-fica-menu`).
+
+**a.3. A página "Saúde".** No menu lateral, **Saúde**: agora **Com cópia fora de casa: 2** (as duas que estão no OneDrive) e **Só em 1 lugar: 5**. Mais abaixo, **Por dispositivo**: cada pasta com "Onde fica" e as faixas das fotos dela; um dispositivo desconectado mostra a data da última leitura.
+> **[automático]** (capturas `a3-*`). **Para você olhar:** se as barras e as frases de cada faixa estão fáceis de entender.
+
+**a.4. Os números levam à Biblioteca.** No Início (ou na página Saúde), clique em **2 fotos e vídeos** de "Com cópia fora de casa": a Biblioteca abre com **2 itens** e o filtro **Lugares: Com cópia fora de casa** (o X tira o filtro).
+> **[automático]** (captura `a4-biblioteca-filtrada`).
+
+**a.5. O que o FotoAtlas ainda não sabe.** Cadastre uma pasta e **não** escaneie (por exemplo, crie e cadastre `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Saúde do backup\Pendrive`):
+```powershell
+New-Item -ItemType Directory -Path 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Saúde do backup\Pendrive'
+```
+O painel mostra **O que o FotoAtlas ainda não sabe: "Pendrive" ainda não foi escaneado**, com **Escanear**, e "Enquanto isso, o FotoAtlas não diz que está tudo seguro."
+> **[automático]** (captura `a5-o-que-ainda-nao-sabe`).
+
+**a.6. Apagar uma cópia.** Apague uma das fotos do OneDrive e escaneie o OneDrive de novo:
+```powershell
+Remove-Item -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Saúde do backup\OneDrive\IMG_5002.JPG'
+```
+Em **Dispositivos**, **Escanear** o OneDrive (**Tudo**). Em alguns segundos: **Com cópia fora de casa: 1** e **Só em 1 lugar: 6** — a foto apagada voltou a estar só no disco do PC.
+> **[automático]** (captura `a6-apagou-copia-voltou-para-1-lugar`).
+
+**a.7. Celular = outro lugar.** Com o celular simulado (`run-app.ps1 -DemoPersistente -CelularSimulado`), cadastre o "Pixel 7" e o "HD" do item f do roteiro da Fase 9 e leia os dois. Na Saúde, as fotos que estão no Pixel **e** no HD contam **2 lugares** (o celular é um disco à parte); as que estão só no Pixel, **1 lugar**.
+> Manual (o celular simulado lê devagar, 3 s por arquivo).
+
+**a.9. Disco não identificado com certeza.** Alguns SSDs (como o NVMe deste PC) não informam um número de série confiável. Na página **Saúde › Por dispositivo**, as pastas desse disco mostram "O FotoAtlas não consegue identificar este disco com certeza…" e o botão **É um disco à parte**, que pede confirmação e explica o risco. Na demonstração, todas as pastas estão no mesmo disco: **não confirme** (cancele na pergunta). Enquanto não confirmado, o painel mostra o mínimo garantido e, quando couber, "N podem estar em mais lugares".
+> Manual (depende do disco do seu PC; o teste automático usa um disco simulado identificado). O core tem teste do mínimo garantido e da confirmação.
+
+**a.8. "?" e Pergunte ao FotoAtlas.** Na página Saúde, o **?** explica a tela, os lugares e as cores. No campo **Pergunte ao FotoAtlas**, "minhas fotos estão seguras?", "o que é a regra 3-2-1?" e "o que é guardado fora de casa?" trazem a resposta certa primeiro, com o botão **Abrir a Saúde do backup**.
+> As respostas certas em primeiro lugar são conferidas automaticamente (`app\test\ask_test.dart`). **Para você olhar:** se os textos estão claros.
+
+## Resultado
+
+Anote o que não funcionou ou ficou confuso (número do passo + o que aconteceu) e mande na conversa.

@@ -15,6 +15,9 @@ Comandos:
   devices                        Lista os celulares conectados (só leitura)
   sources list                   Lista as fontes cadastradas
   sources add CAMINHO [--name N] Cadastra uma pasta ou unidade
+  sources set-place FONTE home|offsite|cloud
+                                 Onde o dispositivo fica: em casa, guardado fora de casa ou
+                                 nuvem (só a marcação no catálogo; saúde do backup)
   sources add-phone CELULAR [--name N]
                                  Cadastra um celular (número da lista de "devices",
                                  nome ou começo do ID)
@@ -26,6 +29,8 @@ Comandos:
   hash run                       Confere o conteúdo dos pendentes (Ctrl+C pausa)
   hash retry [FONTE]             Volta para a fila os que deram erro ou mudaram
   coverage                       Situação de backup (fotos e vídeos)
+  health                         Saúde do backup: em quantos lugares (discos) está cada foto ou
+                                 vídeo, cópia fora de casa e o que ainda não se sabe (só lê)
   compare LADO_A LADO_B [--list L] [--type T]
                                  B contém todo o conteúdo de A?
   scopes list                    Lista os escopos salvos
@@ -257,6 +262,50 @@ Future<int> _run(FotoAtlasCore core, List<String> args) async {
     case ['hash', 'retry', ...final rest]:
       final sourceId = rest.isEmpty ? null : await _findSource(core, rest.first);
       stdout.writeln('RETRY ${await core.hashes.retryFailed(sourceId: sourceId)}');
+      return 0;
+
+    case ['sources', 'set-place', final source, final place]:
+      final id = await _findSource(core, source);
+      final value = SourcePlace.values.where((p) => p.sql == place).firstOrNull;
+      if (value == null) throw SourceException('Use home, offsite ou cloud (recebido: "$place").');
+      await core.sources.setPlace(id, value);
+      stdout.writeln('PLACE $id ${value.sql}');
+      return 0;
+
+    case ['health']:
+      final r = await core.health.report();
+      final names = {for (final s in await core.sources.list()) s.id: s.name};
+      const labels = {
+        HealthBand.checking: 'Ainda conferindo',
+        HealthBand.one: 'Só em 1 lugar',
+        HealthBand.two: 'Em 2 lugares',
+        HealthBand.three: 'Em 3 ou mais lugares',
+        HealthBand.offsite: 'Com cópia fora de casa',
+      };
+      stdout.writeln('Fotos e vídeos (conteúdos distintos):');
+      for (final b in HealthBand.values) {
+        stdout.writeln(
+          '  ${labels[b]}: ${r.overall.filesIn(b)} (${_bytes(r.overall.bytesIn(b))})  HEALTH ${b.sql}=${r.overall.filesIn(b)}',
+        );
+      }
+      stdout.writeln('  Regra 3-2-1 completa (3+ lugares, um fora de casa): ${r.overall.full321}');
+      if (r.overall.mayBeMore > 0) {
+        stdout.writeln('  ${r.overall.mayBeMore} podem estar em mais lugares (discos não identificados com certeza).');
+      }
+      final u = r.unknowns;
+      stdout.writeln(
+        'Ainda não se sabe: conferindo=${u.checking} sem conferir (erro)=${u.unreadable} só na nuvem=${u.cloudOnly} '
+        'possivelmente corrompidos=${u.corrupt} pastas não lidas=${u.unreadFolders} '
+        'nunca escaneados=${u.neverScanned.map((id) => names[id] ?? id).join(', ')} '
+        'só em parte=${u.partlyScanned.map((id) => names[id] ?? id).join(', ')}',
+      );
+      for (final s in r.perSource.values) {
+        stdout.writeln(
+          '${names[s.sourceId] ?? s.sourceId}: ${HealthBand.values.map((b) => '${b.sql}=${s.counts.filesIn(b)}').join(' ')}'
+          '  última leitura: ${s.lastReadAt?.toLocal().toString().substring(0, 16) ?? 'nunca'}',
+        );
+      }
+      stdout.writeln(r.allProtected ? 'HEALTH ok' : 'HEALTH atenção');
       return 0;
 
     case ['coverage']:

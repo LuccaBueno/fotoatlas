@@ -40,6 +40,13 @@ class DemoWorld {
   static const hd = r'celular\HD';
   static const destinoAgrupadas = 'Destino agrupadas';
 
+  /// Saúde do backup (Fase 10): gera as três pastas e cadastra cada uma (chaves
+  /// [saudePc], [saudeHd] e [saudeNuvem] em [sourceIds]).
+  static const saude = 'Saúde do backup';
+  static const saudePc = r'Saúde do backup\PC\Fotos';
+  static const saudeHd = r'Saúde do backup\HD de backup';
+  static const saudeNuvem = r'Saúde do backup\OneDrive';
+
   String path(String rel) => p.join(vol.path, rel);
 
   /// Gera as pastas pedidas em [folders], cadastra cada uma, escaneia, confere
@@ -67,6 +74,8 @@ class DemoWorld {
           generateSimilarDemo(out);
         case hd:
           generatePhoneDemo(p.join(vol.path, 'celular'));
+        case saude:
+          generateHealthDemo(out);
         default:
           Directory(out).createSync(recursive: true);
       }
@@ -84,7 +93,9 @@ class DemoWorld {
     );
     final world = DemoWorld._(temp, vol, system, core, {});
     addTearDown(world.close);
-    for (final f in folders) {
+    for (final f in [
+      for (final f in folders) ...(f == saude ? [saudePc, saudeHd, saudeNuvem] : [f]),
+    ]) {
       final id = (await core.sources.addPath(p.join(vol.path, f))).sourceId;
       world.sourceIds[f] = id;
       await core.scans.wait(await core.scans.start(id));
@@ -154,6 +165,17 @@ class _Volumes implements VolumeProvider, PathResolver {
       totalBytes: 1 << 40,
       freeBytes: 1 << 39,
       driveType: 'fixed',
+      // Um disco físico identificado: todas as pastas da demonstração são um lugar só.
+      physicalDisks: const [
+        PhysicalDiskInfo(
+          diskNumber: 1,
+          serial: 'DEMO-DISCO-1',
+          model: 'Disco da demonstração',
+          sizeBytes: 1 << 40,
+          busType: 'nvme',
+          identityConfidence: 'reliable',
+        ),
+      ],
     ),
     VolumeInfo(
       guidPath: '$c\\',

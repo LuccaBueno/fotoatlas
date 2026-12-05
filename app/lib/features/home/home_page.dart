@@ -12,6 +12,7 @@ import '../../widgets/connection_badge.dart';
 import '../../widgets/count_link.dart';
 import '../backup/backup_store.dart';
 import '../backup/backup_wizard.dart';
+import '../health/health_ui.dart';
 import '../integrity/integrity_ui.dart';
 
 /// Início: as respostas às perguntas "o que eu tenho e onde está?" e "o que já
@@ -37,6 +38,11 @@ class HomePage extends ConsumerWidget {
                   const SizedBox(height: 16),
                   const BackupCard(),
                   const SizedBox(height: 16),
+                  // Saúde do backup (Fase 10): só com o backend dela (o app sempre tem).
+                  if (ref.watch(healthBackendProvider) != null) ...[
+                    const HealthPanel(showDetailsButton: true),
+                    const SizedBox(height: 16),
+                  ],
                   ..._alerts(context, list, progress),
                   _IntegrityAlerts(sources: list),
                   const SizedBox(height: 16),

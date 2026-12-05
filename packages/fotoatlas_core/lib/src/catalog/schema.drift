@@ -48,7 +48,9 @@ CREATE TABLE sources (
   updated_at         INTEGER NOT NULL,
   forgotten_at       INTEGER,
   device_serial      TEXT,                    -- v3: serial do celular (identidade)
-  device_platform    TEXT                     -- v3: android | iphone | camera | other
+  device_platform    TEXT,                    -- v3: android | iphone | camera | other
+  -- v12 (ADR 0030): onde o dispositivo fica guardado, para a saúde do backup.
+  place              TEXT NOT NULL DEFAULT 'home' CHECK (place IN ('home','offsite','cloud'))
 ) AS SourceRow;
 CREATE INDEX ix_sources_volume_guid   ON sources(volume_guid);
 CREATE INDEX ix_sources_volume_serial ON sources(volume_serial);

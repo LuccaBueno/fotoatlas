@@ -158,6 +158,30 @@ void main() {
     expect(out, contains('ITEM Disco:pasta1/IMG_2.jpg'));
   });
 
+  test('saúde do backup pela CLI: mesmo disco = 1 lugar; pasta marcada "nuvem" = outro lugar, fora de casa', () async {
+    final temp = await createTestTemp();
+    final home = p.join(temp.path, 'home');
+    for (final dir in ['PC', 'Nuvem']) {
+      File(p.join(temp.path, dir, 'IMG_1.jpg'))
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(List.filled(1000, 1));
+      expect((await run(home, ['sources', 'add', p.join(temp.path, dir), '--name', dir])).exitCode, 0);
+      expect((await run(home, ['scan', 'start', dir])).exitCode, 0);
+    }
+    expect((await run(home, ['hash', 'run'])).exitCode, 0);
+    var r = await run(home, ['health']);
+    expect(r.stdout as String, contains('HEALTH one=1'), reason: '${r.stdout}${r.stderr}');
+    expect(r.stdout as String, contains('HEALTH atenção'));
+    r = await run(home, ['sources', 'set-place', 'Nuvem', 'cloud']);
+    expect(r.stdout as String, contains(' cloud'), reason: '${r.stdout}${r.stderr}');
+    r = await run(home, ['health']);
+    expect(r.stdout as String, contains('HEALTH offsite=1'), reason: '${r.stderr}');
+    expect(r.stdout as String, contains('HEALTH ok'));
+    r = await run(home, ['sources', 'set-place', 'Nuvem', 'garagem']);
+    expect(r.exitCode, 1);
+    expect(r.stderr as String, contains('home, offsite ou cloud'));
+  });
+
   test('processo morto no meio da conferência: retomar termina sem duplicar conteúdo', () async {
     final temp = await createTestTemp();
     final home = p.join(temp.path, 'home');

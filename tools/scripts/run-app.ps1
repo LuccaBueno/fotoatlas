@@ -21,7 +21,8 @@
 #     "Fotos agrupadas" (RAW+JPEG e Live Photos sintéticos; Fase 9) e a pasta
 #     "Google Takeout" (pasta extraída e zips sintéticos; Fase 9) e a pasta
 #     "Viagens (mapa)" (fotos sintéticas com local no EXIF; Fase 9) e a pasta
-#     "Repetidos" (a mesma foto sintética em vários lugares; Fase 9).
+#     "Repetidos" (a mesma foto sintética em vários lugares; Fase 9) e a pasta
+#     "Saúde do backup" (as mesmas fotos no PC, num HD e numa pasta de nuvem; Fase 10).
 # As pastas temporárias (%TEMP%\fotoatlas_*) de -Demo/-CelularSimulado são
 # apagadas quando o app fecha.
 param([switch]$Demo, [switch]$CelularSimulado, [switch]$ManterDemo, [switch]$DemoPersistente)
@@ -168,6 +169,20 @@ try {
             Rename-Item -LiteralPath $gerando -NewName 'Repetidos'
         }
         Write-Host "Repetidos (cadastre como pasta): $repetidos"
+        # Fase 10: "Saúde do backup" (as mesmas fotos no PC, num HD de backup e numa pasta de nuvem).
+        $saude = Join-Path $pasta 'Saúde do backup'
+        if (-not (Test-Path -LiteralPath $saude)) {
+            $gerando = Join-Path $pasta 'saude_gerando'
+            if (Test-Path -LiteralPath $gerando) { Remove-Item -LiteralPath $gerando -Recurse -Force }
+            Push-Location (Join-Path $root 'tools\fixtures')
+            try {
+                dart pub get | Out-Null
+                dart run bin/gen_health_demo.dart --out $gerando | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'falha ao gerar a demonstração da saúde do backup' }
+            } finally { Pop-Location }
+            Rename-Item -LiteralPath $gerando -NewName 'Saúde do backup'
+        }
+        Write-Host "Saúde do backup (cadastre as três como pasta): $(Join-Path $saude 'PC\Fotos'), $(Join-Path $saude 'HD de backup') e $(Join-Path $saude 'OneDrive')"
         if ($CelularSimulado) {
             $celular = Join-Path $pasta 'celular'
             if (-not (Test-Path -LiteralPath $celular)) {

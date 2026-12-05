@@ -113,6 +113,44 @@ void main() {
     expect(() => generateSimilarDemo(a), throwsStateError);
   });
 
+  test('saúde do backup: as mesmas fotos no PC, no HD e na nuvem, determinísticas', () {
+    final a = p.join(temp.path, 'saude_a');
+    final b = p.join(temp.path, 'saude_b');
+    generateHealthDemo(a);
+    generateHealthDemo(b);
+    List<String> rels(String root) => [
+      for (final f in Directory(root).listSync(recursive: true).whereType<File>())
+        p.relative(f.path, from: root).replaceAll(r'\', '/'),
+    ]..sort();
+    expect(rels(a), [
+      'HD de backup/IMG_5001.JPG',
+      'HD de backup/IMG_5002.JPG',
+      'HD de backup/IMG_5003.JPG',
+      'HD de backup/IMG_5004.JPG',
+      'HD de backup/IMG_5010.JPG',
+      'OneDrive/IMG_5001.JPG',
+      'OneDrive/IMG_5002.JPG',
+      'PC/Fotos/IMG_5001.JPG',
+      'PC/Fotos/IMG_5002.JPG',
+      'PC/Fotos/IMG_5003.JPG',
+      'PC/Fotos/IMG_5004.JPG',
+      'PC/Fotos/IMG_5005.JPG',
+      'PC/Fotos/IMG_5006.JPG',
+    ]);
+    for (final r in rels(a)) {
+      expect(File(p.join(a, r)).readAsBytesSync(), File(p.join(b, r)).readAsBytesSync(), reason: r);
+    }
+    // A mesma foto tem o mesmo conteúdo nas três pastas; fotos diferentes, conteúdos diferentes.
+    expect(
+      File(p.join(a, 'OneDrive', 'IMG_5001.JPG')).readAsBytesSync(),
+      File(p.join(a, 'PC', 'Fotos', 'IMG_5001.JPG')).readAsBytesSync(),
+    );
+    expect(
+      File(p.join(a, 'PC', 'Fotos', 'IMG_5001.JPG')).readAsBytesSync(),
+      isNot(File(p.join(a, 'PC', 'Fotos', 'IMG_5002.JPG')).readAsBytesSync()),
+    );
+    expect(() => generateHealthDemo(a), throwsStateError);
+  });
   test('repetidos: as mesmas fotos em lugares diferentes, determinísticas', () {
     final a = p.join(temp.path, 'repetidos_a');
     final b = p.join(temp.path, 'repetidos_b');

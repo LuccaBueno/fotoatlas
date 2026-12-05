@@ -17,6 +17,11 @@ void main() {
   test('as perguntas de exemplo têm a resposta certa em primeiro lugar', () {
     for (final (q, id) in [
       ('como faço backup do celular?', 'backup'),
+      ('minhas fotos estão seguras?', 'saude'),
+      ('em quantos lugares estão minhas fotos?', 'saude'),
+      ('o que é a regra 3-2-1?', 'regra-321'),
+      ('o que é guardado fora de casa?', 'fora-de-casa'),
+      ('como marco uma pasta como nuvem?', 'fora-de-casa'),
       ('como faço backup de uma pasta do PC?', 'backup'),
       ('backup do pendrive para o HD', 'backup'),
       ('posso usar uma pasta que está no mesmo HD?', 'backup-mesmo-hd'),

@@ -9,6 +9,7 @@ export 'src/catalog/catalog_database.dart' show CatalogDatabase, ScanRow, Source
 export 'src/compare/compare_service.dart';
 export 'src/compare/scope.dart';
 export 'src/coverage/coverage_service.dart';
+export 'src/health/health_service.dart';
 export 'src/dedupe/dedupe_models.dart';
 export 'src/dedupe/dedupe_service.dart' show DedupeService;
 export 'src/devices/devices.dart';
