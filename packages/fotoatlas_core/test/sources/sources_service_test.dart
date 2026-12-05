@@ -138,4 +138,24 @@ void main() {
     expect(drives.last.$2, isNull);
     expect(SourcesService.kindForVolume(drives.first.$1), 'external_hd');
   });
+
+  test('knownDiskId: partições do mesmo HD têm o mesmo disco; disco incerto fica nulo até ser confirmado', () async {
+    final env = await TestEnv.open();
+    final a = env.addVolume('HDa', diskSerial: 'DISCO-X');
+    final b = env.addVolume('HDb', diskSerial: 'DISCO-X', mount: r'G:\');
+    final c = env.addVolume('Outro', diskSerial: 'DISCO-Y', mount: r'H:\');
+    final w = env.addVolume('Fraco', diskSerial: null, diskConfidence: 'weak', mount: r'I:\');
+    final ids = [
+      for (final (name, vol) in [('A', a), ('B', b), ('C', c), ('W', w)]) await env.addFolder(name, volume: vol),
+    ];
+    Future<Map<String, int?>> disks() async => {for (final s in await env.core.sources.list()) s.id: s.knownDiskId};
+    var d = await disks();
+    expect(d[ids[0]], isNotNull);
+    expect(d[ids[1]], d[ids[0]], reason: 'duas partições do mesmo HD');
+    expect(d[ids[2]], isNot(d[ids[0]]));
+    expect(d[ids[3]], isNull, reason: 'disco incerto');
+    await env.core.health.confirmDisk(ids[3]);
+    d = await disks();
+    expect(d[ids[3]], isNotNull);
+  });
 }

@@ -29,3 +29,9 @@ Para ter a 2ª cópia (e a cópia fora de casa da regra 3-2-1, ADR 0030), o usu�
 - Sem migração e sem dependência nova.
 - Primeira cópia pode ter centenas de GB: pausar, continuar e retomar já existem; tempo estimado na prévia.
 - Risco de entendimento ("espelho" = apaga o que eu apagar) mitigado pelo nome "Copiar o que falta" e pelo texto da prévia.
+
+## Atualização (2026-12-05, implementação da 10.2)
+- O bloqueio de mesmo disco físico vale na opção "Copiar um HD para outro HD (2ª cópia)" e só quando os dois discos são identificados com certeza (ou confirmados pelo usuário; `SourceView.knownDiskId`). O FotoAtlas não bloqueia o que não consegue afirmar; nesse caso a Saúde do backup (ADR 0030) continua contando pelo mínimo garantido. No "Fazer backup para um HD" comum, a regra por caminho do ADR 0029 continua como estava (as pastas da demonstração ficam todas no disco do PC).
+- "Manter as pastas da origem a partir da raiz": a pasta sugerida é o caminho da origem dentro do disco dela (o HD inteiro → a raiz; `E:\Viagens` → `Viagens`), então a estrutura fica igual no 2º HD.
+- A prévia mostra "Só no HD …: N (ficam como estão)" (da comparação), os repetidos da origem copiados uma vez e os nomes iguais com outro conteúdo (`_1`). O planejador já fazia isso; o teste `mirror_copy_test.dart` prova com a cópia segura de verdade (e que a 2ª rodada não copia nada).
+- Atalhos: **Copiar um HD para outro HD** no Início e a resposta "segunda cópia" do Pergunte ao FotoAtlas.

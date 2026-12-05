@@ -372,8 +372,10 @@ void main() {
     await shot(tester, 'j9-nada-marcado-disco-do-windows');
 
     // "HD" como origem e depois como destino: sai das origens, sem erro no rodapé.
+    await tester.ensureVisible(find.byKey(ValueKey('pb-origin-$hd')));
     await tapAndSettle(tester, find.byKey(ValueKey('pb-origin-$hd')));
     expect(checked('pb-origin-$hd'), isTrue);
+    await tester.ensureVisible(find.byKey(ValueKey('pb-hd-$hd')));
     await tester.ensureVisible(find.byKey(ValueKey('pb-hd-$hd')));
     await tapAndSettle(tester, find.byKey(ValueKey('pb-hd-$hd')));
     expect(checked('pb-origin-$hd'), isFalse);
@@ -404,6 +406,7 @@ void main() {
 
     // Outro destino: os dois voltam a poder ser marcados, sem virem marcados.
     await tester.ensureVisible(find.byKey(ValueKey('pb-hd-$dest')));
+    await tester.ensureVisible(find.byKey(ValueKey('pb-hd-$dest')));
     await tapAndSettle(tester, find.byKey(ValueKey('pb-hd-$dest')));
     for (final id in [hd, insideId]) {
       expect(tile('pb-origin-$id').enabled, isTrue, reason: id);
@@ -423,7 +426,9 @@ void main() {
     await tapAndSettle(tester, find.text('Início').first);
     await tapAndSettle(tester, find.byKey(const ValueKey('home-backup')), 800);
     await until(tester, find.byKey(ValueKey('pb-origin-$origin')));
+    await tester.ensureVisible(find.byKey(ValueKey('pb-origin-$origin')));
     await tapAndSettle(tester, find.byKey(ValueKey('pb-origin-$origin')));
+    await tester.ensureVisible(find.byKey(ValueKey('pb-hd-$hd')));
     await tester.ensureVisible(find.byKey(ValueKey('pb-hd-$hd')));
     await tapAndSettle(tester, find.byKey(ValueKey('pb-hd-$hd')));
     final next = find.byKey(const ValueKey('backup-next'));

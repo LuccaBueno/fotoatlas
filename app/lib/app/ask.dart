@@ -10,6 +10,7 @@ import 'shell.dart';
 /// Para onde a resposta leva.
 enum AskAction {
   backup('Fazer backup para um HD'),
+  mirror('Copiar um HD para outro HD'),
   home('Abrir o Início'),
   health('Abrir a Saúde do backup'),
   library('Abrir a Biblioteca'),
@@ -256,6 +257,28 @@ const askAnswers = [
     AskAction.devices,
   ),
   AskAnswer(
+    'segunda-copia',
+    'Como faço uma segunda cópia, de um HD para outro HD?',
+    'No Início, clique em "Copiar um HD para outro HD" (ou, no assistente "Fazer backup para um HD", escolha "Copiar '
+        'um HD para outro HD (2ª cópia)"). Escolha o HD de origem (inteiro ou algumas pastas dele) e o outro HD. O '
+        'FotoAtlas compara pelo conteúdo e copia só o que falta, com as mesmas pastas, conferindo cada cópia. Ele nunca '
+        'apaga nem substitui nada no HD de destino, e não aceita origem e destino no mesmo disco físico. No fim, dá '
+        'para marcar o HD como guardado fora de casa.',
+    [
+      'segunda copia',
+      '2a copia',
+      'outro hd',
+      'hd para outro hd',
+      'copiar um hd',
+      'espelhar',
+      'espelho',
+      'clonar',
+      'duplicar hd',
+      'mesmas pastas',
+    ],
+    AskAction.mirror,
+  ),
+  AskAnswer(
     'saude',
     'Minhas fotos estão seguras? Em quantos lugares elas estão?',
     'Abra "Saúde do backup" no menu lateral (ou o cartão no Início). Ele mostra quantas fotos e vídeos estão só em 1 '
@@ -440,6 +463,9 @@ void runAskAction(BuildContext context, WidgetRef ref, AskAction action) {
     case AskAction.backup:
       nav.select(0);
       showBackupWizard(host);
+    case AskAction.mirror:
+      nav.select(0);
+      showBackupWizard(host, mirror: true);
     case AskAction.promises:
       showPromises(host);
     case AskAction.home:

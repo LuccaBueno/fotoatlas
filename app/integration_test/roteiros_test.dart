@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'roteiro_fase10.dart' as roteiro_fase10;
+import 'roteiro_fase10b.dart' as roteiro_fase10b;
 import 'roteiro_j.dart' as roteiro_j;
 
 /// Um arquivo só: o app é compilado e aberto uma vez (no Windows, abrir de novo
@@ -10,4 +11,5 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   group('roteiro da Fase 9, item j', roteiro_j.main);
   group('roteiro da Fase 10, item a', roteiro_fase10.main);
+  group('roteiro da Fase 10, item b', roteiro_fase10b.main);
 }

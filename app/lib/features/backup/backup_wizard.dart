@@ -18,8 +18,14 @@ import 'backup_store.dart';
 
 /// Abre o assistente "Fazer backup" (continua de onde parou, se houver uma
 /// sessão salva).
-Future<void> showBackupWizard(BuildContext context) =>
-    showDialog<void>(context: context, barrierDismissible: false, builder: (_) => const BackupWizard());
+///
+/// [mirror]: abre em "Copiar um HD para outro HD (2ª cópia)" (Fase 10.2), se
+/// não houver backup pela metade.
+Future<void> showBackupWizard(BuildContext context, {bool mirror = false}) => showDialog<void>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => BackupWizard(mirror: mirror),
+);
 
 /// Escolhe uma pasta do computador para ser origem (trocado nos testes).
 final backupFolderPickerProvider = Provider<Future<String?> Function()>(
@@ -90,6 +96,11 @@ String? sameLocationProblem({
   return null;
 }
 
+/// Origem e destino da 2ª cópia no mesmo disco físico (ADR 0031).
+String sameDiskProblem(String originName, String hdName) =>
+    '"$originName" fica no mesmo disco físico que o HD "$hdName" (outra partição ou pasta do mesmo HD). Uma 2ª '
+    'cópia precisa ficar em outro disco: se ele falhar, as duas se perdem juntas.';
+
 /// Uma escolha do passo 1: fonte cadastrada (id), `dev:<id>` (celular a
 /// cadastrar), `vol:<letra>` (unidade a cadastrar) ou `dir:<caminho>` (pasta a
 /// cadastrar).
@@ -108,7 +119,10 @@ class _Choice {
 /// pergunta onde guardar e copia com a cópia segura (uma cópia por origem, na
 /// fila). Pode pausar e continuar a qualquer momento; nada é apagado.
 class BackupWizard extends ConsumerStatefulWidget {
-  const BackupWizard({super.key});
+  const BackupWizard({super.key, this.mirror = false});
+
+  /// Começa em "Copiar um HD para outro HD" (sem sessão salva).
+  final bool mirror;
 
   @override
   ConsumerState<BackupWizard> createState() => _BackupWizardState();
@@ -128,6 +142,11 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
   List<(VolumeInfo, String?)>? _drives;
   bool _phoneHelp = false;
   String _template = FolderTemplate.original.pattern;
+
+  /// "Copiar um HD para outro HD (2ª cópia)" (ADR 0031): sem celulares, pastas
+  /// da origem a partir da raiz do destino e nunca no mesmo disco físico.
+  late bool _mirror = widget.mirror;
+  bool _markedOffsite = false;
   final Map<String, TextEditingController> _folders = {};
   List<String> _copyOpIds = const [];
 
@@ -179,6 +198,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
         }
         _template = s.template;
         _copyOpIds = s.copyOperationIds;
+        _mirror = s.mirror;
         // As origens são lidas de novo ao continuar (pode haver fotos novas).
         if (_step > 2 && _copyOpIds.isEmpty) _step = 2;
       }
@@ -203,6 +223,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
             folders: {for (final MapEntry(:key, :value) in _folders.entries) key: value.text},
             template: _template,
             copyOperationIds: _copyOpIds,
+            mirror: _mirror,
           ),
         );
     ref.invalidate(backupSessionProvider);
@@ -247,6 +268,12 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
       if (_folders.containsKey(id)) continue;
       final s = byId[id];
       if (s == null) continue;
+      if (_mirror) {
+        // Espelho: as mesmas pastas, a partir da raiz do HD de destino
+        // (E:\Viagens\2024 → F:\Viagens\2024; o HD inteiro → a raiz).
+        _folders[id] = TextEditingController(text: s.rootRelPath.replaceAll('/', r'\'));
+        continue;
+      }
       final base = suggestedBackupFolder(s, driveName: s.kind == 'folder' ? _driveNameFor(s.mountPath) : null);
       var name = base;
       for (var n = 2; used.contains(name.toLowerCase()); n++) {
@@ -537,7 +564,12 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
     if (hdKey == null || key == hdKey) return null;
     final hd = _describe(hdKey, sources), o = _describe(key, sources);
     if (hd == null || o == null) return null;
-    return sameLocationProblem(originName: o.name, originPath: o.path, hdName: hd.name, hdPath: hd.path);
+    final byPath = sameLocationProblem(originName: o.name, originPath: o.path, hdName: hd.name, hdPath: hd.path);
+    if (byPath != null || !_mirror) return byPath;
+    // 2ª cópia: nunca no mesmo disco físico (ex.: duas partições do mesmo HD).
+    final od = sources.where((s) => s.id == key).firstOrNull?.knownDiskId;
+    final hdDisk = sources.where((s) => s.id == hdKey).firstOrNull?.knownDiskId;
+    return od != null && od == hdDisk ? sameDiskProblem(o.name, hd.name) : null;
   }
 
   /// `C:\` (a unidade do Windows): pelo aviso do sistema ou, sem ele, pela
@@ -739,11 +771,59 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        SegmentedButton<bool>(
+          key: const ValueKey('pb-mode'),
+          segments: const [
+            ButtonSegment(
+              value: false,
+              icon: Icon(Icons.backup_outlined),
+              label: Text('Backup para um HD', key: ValueKey('pb-mode-backup')),
+            ),
+            ButtonSegment(
+              value: true,
+              icon: Icon(Icons.copy_all_outlined),
+              label: Text('Copiar um HD para outro HD (2ª cópia)', key: ValueKey('pb-mode-mirror')),
+            ),
+          ],
+          selected: {_mirror},
+          onSelectionChanged: (v) => setState(() {
+            _mirror = v.first;
+            // A pasta sugerida muda com o modo (raiz do HD × "Backup de…").
+            for (final c in _folders.values) {
+              c.dispose();
+            }
+            _folders.clear();
+            // Na 2ª cópia não há celular; e o que estiver no mesmo disco do destino sai.
+            if (_mirror) {
+              _originChoices.removeWhere(
+                (k) =>
+                    k.startsWith('dev:') ||
+                    (_describe(k, sources)?.isPhone ?? false) ||
+                    _originProblem(k, sources) != null,
+              );
+            }
+          }),
+        ),
+        if (_mirror)
+          Padding(
+            key: const ValueKey('pb-mirror-help'),
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Copia para o outro HD só o que ainda não está nele, com as mesmas pastas. Nunca apaga nem substitui '
+              'nada no HD de destino: o que só está nele fica como está. É assim que se faz a 2ª cópia — e a cópia '
+              'para guardar fora de casa.',
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
         const SizedBox(height: 16),
-        Text('De onde vêm as fotos', style: theme.textTheme.titleMedium),
+        Text(
+          _mirror ? 'De qual HD (ou de quais pastas dele)' : 'De onde vêm as fotos',
+          style: theme.textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
-        Text('Celulares', style: theme.textTheme.titleSmall),
-        if (phoneOptions.isEmpty)
+        if (!_mirror) Text('Celulares', style: theme.textTheme.titleSmall),
+        if (!_mirror && phoneOptions.isEmpty)
           Padding(
             key: const ValueKey('backup-no-phone'),
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -758,7 +838,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
               ],
             ),
           ),
-        if (phoneOptions.isEmpty && _phoneHelp)
+        if (!_mirror && phoneOptions.isEmpty && _phoneHelp)
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
             child: Text(
@@ -766,7 +846,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
               'arquivos"; no iPhone, toque em "Confiar". Depois clique em "Procurar de novo".',
             ),
           ),
-        ...phoneOptions,
+        if (!_mirror) ...phoneOptions,
         const SizedBox(height: 8),
         Text('Unidades (HD, pendrive, cartão)', style: theme.textTheme.titleSmall),
         for (final s in disks) registeredOrigin(s),
@@ -1256,6 +1336,34 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
         '${all.length > show ? ' e mais ${all.length - show}' : ''}.';
   }
 
+  /// Linhas da prévia da 2ª cópia: o que só está no HD de destino (fica), os
+  /// repetidos da origem (copiados uma vez) e os nomes iguais com outro conteúdo.
+  List<Widget> _mirrorLines(SourceView? hd, Iterable<CopyPreview> previews) {
+    final s = _summary;
+    final renamed = previews.fold<int>(0, (n, p) => n + p.renamedForConflict);
+    final repeated = s == null ? 0 : s.missing.files - s.missing.contents;
+    return [
+      if (s != null)
+        Text(
+          'Só no HD "${hd?.name ?? '?'}": ${plural(s.onlyInB.files, 'arquivo', 'arquivos')} — '
+          '${s.onlyInB.files == 1 ? 'fica' : 'ficam'} como ${s.onlyInB.files == 1 ? 'está' : 'estão'}: nada é '
+          'apagado nem substituído no HD de destino.',
+          key: const ValueKey('pb-mirror-only-dest'),
+        ),
+      if (repeated > 0)
+        Text(
+          '${plural(repeated, 'arquivo repetido', 'arquivos repetidos')} na origem: cada conteúdo é copiado uma vez só.',
+          key: const ValueKey('pb-mirror-repeated'),
+        ),
+      if (renamed > 0)
+        Text(
+          '${plural(renamed, 'arquivo tem', 'arquivos têm')} o mesmo nome de um arquivo diferente no HD: '
+          '${renamed == 1 ? 'ganha' : 'ganham'} "_1" no nome (nada é substituído).',
+          key: const ValueKey('pb-mirror-renamed'),
+        ),
+    ];
+  }
+
   Future<void> _resumeCopies(List<OperationView> paused) async {
     final backend = ref.read(backendProvider);
     setState(() => _resumeMessage = 'Tentando continuar a cópia…');
@@ -1303,6 +1411,8 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
           ],
           const SizedBox(height: 8),
           if (already > 0) Text('${plural(already, 'arquivo já está', 'arquivos já estão')} no destino.'),
+          // 2ª cópia (ADR 0031): o que fica no destino, repetidos e nomes iguais.
+          if (_mirror) ..._mirrorLines(hd, previews.values),
           if (free != null) Text('Espaço livre no HD: ${formatBytes(free)}.'),
           if (!_enoughSpace(previews))
             Text('Não há espaço suficiente no HD.', style: TextStyle(color: theme.colorScheme.error)),
@@ -1428,6 +1538,25 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
                   color: s.verdict == CompareVerdict.complete ? StatusColors.of(context).verified : null,
                 ),
               ),
+            ),
+          // 2ª cópia: guardar este HD fora de casa completa a regra 3-2-1 (ADR 0030).
+          if (_mirror &&
+              hd != null &&
+              (_markedOffsite || hd.place == SourcePlace.home) &&
+              ref.watch(healthBackendProvider) != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _markedOffsite
+                  ? Text('"${hd.name}" marcado como guardado fora de casa.', key: const ValueKey('pb-offsite-done'))
+                  : OutlinedButton.icon(
+                      key: const ValueKey('pb-mark-offsite'),
+                      onPressed: () async {
+                        await ref.read(healthBackendProvider)!.setPlace(hd.id, SourcePlace.offsite);
+                        if (mounted) setState(() => _markedOffsite = true);
+                      },
+                      icon: const Icon(Icons.luggage_outlined),
+                      label: Text('Vai guardar "${hd.name}" fora de casa? Marcar como guardado fora de casa'),
+                    ),
             ),
           _nav(next: _finish, nextLabel: 'Terminar', back: false),
         ],

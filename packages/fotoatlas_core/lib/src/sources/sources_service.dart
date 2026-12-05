@@ -87,7 +87,13 @@ class SourceView {
     this.wholeScannedAt,
     this.scannedFolders = const [],
     this.place = SourcePlace.home,
+    this.knownDiskId,
   });
+
+  /// Disco físico, só quando identificado com certeza (ou confirmado pelo
+  /// usuário); `null` = desconhecido ou incerto. Duas fontes com o mesmo valor
+  /// ficam no mesmo disco (ex.: duas partições do mesmo HD; ADR 0031).
+  final int? knownDiskId;
 
   final String id;
   final String name;
@@ -637,7 +643,7 @@ class SourcesService {
           WHERE s.forgotten_at IS NULL
           ORDER BY s.created_at
           ''',
-          readsFrom: {db.sources, db.fileInstances, db.scans},
+          readsFrom: {db.sources, db.fileInstances, db.scans, db.physicalDisks},
         )
         .watch()
         .asyncMap((rows) async {
@@ -654,6 +660,16 @@ class SourcesService {
                   .get()) {
             completed.putIfAbsent(s.read<String>('source_id'), () => []).add(s);
           }
+          // Discos identificados com certeza (ou confirmados): "mesmo disco físico".
+          final known = {
+            for (final d
+                in await db
+                    .customSelect(
+                      "SELECT id FROM physical_disks WHERE identity_confidence = 'reliable' OR user_confirmed",
+                    )
+                    .get())
+              d.read<int>('id'),
+          };
           return [
             for (final r in rows)
               await _withScannedParts(
@@ -664,6 +680,9 @@ class SourcesService {
                 mediaCount: r.read<int>('media_count'),
                 missingCount: r.read<int>('missing_count'),
                 lastScan: scans[r.readNullable<int>('last_scan_id')],
+                knownDiskId: known.contains(r.readNullable<int>('physical_disk_id'))
+                    ? r.readNullable<int>('physical_disk_id')
+                    : null,
               ),
           ];
         });
@@ -682,6 +701,7 @@ class SourcesService {
     required int mediaCount,
     required int missingCount,
     required ScanRow? lastScan,
+    int? knownDiskId,
   }) async {
     DateTime? wholeAt;
     final folders = <ScannedFolder>[];
@@ -706,6 +726,7 @@ class SourcesService {
       lastScan: lastScan,
       wholeScannedAt: wholeAt,
       scannedFolders: folders,
+      knownDiskId: knownDiskId,
     );
   }
 
@@ -767,6 +788,7 @@ class SourcesService {
         deviceStatus: phone?.status,
         deviceSimulated: phone?.simulated ?? false,
         place: SourcePlace.fromSql(row.place),
+        knownDiskId: a.knownDiskId,
       );
     }
     return SourceView(
@@ -790,6 +812,7 @@ class SourcesService {
       scannedFolders: a.scannedFolders,
       candidates: match is Ambiguous ? [for (final c in match.candidates) c.$1] : const [],
       place: SourcePlace.fromSql(row.place),
+      knownDiskId: a.knownDiskId,
     );
   }
 
@@ -924,8 +947,10 @@ class _SourceAggregate {
     required this.lastScan,
     required this.wholeScannedAt,
     required this.scannedFolders,
+    this.knownDiskId,
   });
   final SourceRow row;
+  final int? knownDiskId;
   final int fileCount;
   final int fileBytes;
   final int mediaCount;

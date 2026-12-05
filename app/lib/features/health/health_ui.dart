@@ -206,6 +206,17 @@ class HealthPanel extends ConsumerWidget {
                 ),
             ],
             if (report != null) _Unknowns(unknowns: report.unknowns, sources: sources),
+            // 2ª cópia (Fase 10.2, ADR 0031): o assistente já na opção "HD para outro HD".
+            if (report != null && total > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: OutlinedButton.icon(
+                  key: const ValueKey('home-mirror'),
+                  onPressed: () => showBackupWizard(context, mirror: true),
+                  icon: const Icon(Icons.copy_all_outlined),
+                  label: const Text('Copiar um HD para outro HD (2ª cópia)'),
+                ),
+              ),
             const SizedBox(height: 8),
             Text(placeExplanation, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
           ],

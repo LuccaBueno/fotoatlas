@@ -4,6 +4,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.4.0-beta.2] — 2026-12-05 (pré-lançamento)
+
+Fase 10, etapa 2. Traz tudo da `1.4.0-beta.1`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item b de `docs\roteiro-teste-fase-10.md`.
+
+### Adicionado
+- **Copiar um HD para outro HD (2ª cópia):** atalho no Início e opção no topo do passo 1 de "Fazer backup para um HD". Copia para o outro HD só o que ainda não está nele, comparando pelo conteúdo, **com as mesmas pastas** (o HD inteiro vai para a raiz; uma pasta, para o mesmo caminho). **Nunca apaga nem substitui nada no HD de destino:** a prévia mostra o que só está nele ("ficam como estão"), os repetidos da origem (copiados uma vez) e os nomes iguais com outro conteúdo (ganham `_1`).
+- Origem e destino no **mesmo disco físico** (ex.: duas partições do mesmo HD) não são aceitos na 2ª cópia, com o motivo na própria origem.
+- No fim da 2ª cópia: **Marcar como guardado fora de casa** (o mesmo "Onde fica" da Saúde do backup).
+- Pergunte ao FotoAtlas: "como faço uma segunda cópia em outro HD?".
+
+### Testes
+- Core: 2ª cópia com a cópia segura de verdade (só o que falta, mesma estrutura, repetido uma vez, `_1`, destino intocado, 2ª rodada vazia) e o disco físico identificado de cada dispositivo.
+- Roteiro da Fase 10, item b, automático com o app numa janela e dois discos simulados (`app\integration_test\roteiro_fase10b.dart`), com capturas de tela.
+
 ## [1.4.0-beta.1] — 2026-12-05 (pré-lançamento)
 
 Primeira etapa da Fase 10 ("Minhas fotos estão seguras?"). Traz tudo da `1.3.0-beta.10`. **O catálogo passa para a versão 12** (uma coluna nova, "Onde fica"); antes de mudar, o FotoAtlas guarda sozinho uma cópia conferida do catálogo (`backups\pre-migracao-v11-<data>.db`). Um catálogo aberto por esta versão não abre mais na 1.3.x. Roteiro de teste: item a de `docs\roteiro-teste-fase-10.md`.

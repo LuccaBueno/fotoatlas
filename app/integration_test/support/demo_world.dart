@@ -47,6 +47,10 @@ class DemoWorld {
   static const saudeHd = r'Saúde do backup\HD de backup';
   static const saudeNuvem = r'Saúde do backup\OneDrive';
 
+  /// Outro HD, num segundo disco físico simulado, cadastrado inteiro (Fase 10.2).
+  /// Já tem uma foto que só está nele: `Só no HD 2\IMG_9001.JPG`.
+  static const hd2 = 'HD 2';
+
   String path(String rel) => p.join(vol.path, rel);
 
   /// Gera as pastas pedidas em [folders], cadastra cada uma, escaneia, confere
@@ -63,6 +67,7 @@ class DemoWorld {
     final temp = await Directory.systemTemp.createTemp('fotoatlas_roteiro_');
     final vol = Directory(p.join(temp.path, 'vol'))..createSync();
     final system = Directory(p.join(temp.path, 'sistema'))..createSync();
+    final vol2 = Directory(p.join(temp.path, 'hd2'))..createSync();
     for (final f in folders) {
       final out = p.join(vol.path, f);
       switch (f) {
@@ -76,11 +81,15 @@ class DemoWorld {
           generatePhoneDemo(p.join(vol.path, 'celular'));
         case saude:
           generateHealthDemo(out);
+        case hd2:
+          File(p.join(vol2.path, 'Só no HD 2', 'IMG_9001.JPG'))
+            ..parent.createSync(recursive: true)
+            ..writeAsBytesSync(List.generate(2048, (i) => (i * 7 + 3) & 0xff));
         default:
           Directory(out).createSync(recursive: true);
       }
     }
-    final volumes = _Volumes(vol.path, system.path);
+    final volumes = _Volumes(vol.path, system.path, vol2.path);
     final core = await FotoAtlasCore.open(
       paths: CorePaths(dataDir: p.join(temp.path, 'home'), localDir: p.join(temp.path, 'local')),
       volumes: volumes,
@@ -96,7 +105,11 @@ class DemoWorld {
     for (final f in [
       for (final f in folders) ...(f == saude ? [saudePc, saudeHd, saudeNuvem] : [f]),
     ]) {
-      final id = (await core.sources.addPath(p.join(vol.path, f))).sourceId;
+      final id =
+          (f == hd2
+                  ? await core.sources.addPath(vol2.path, name: hd2)
+                  : await core.sources.addPath(p.join(vol.path, f)))
+              .sourceId;
       world.sourceIds[f] = id;
       await core.scans.wait(await core.scans.start(id));
     }
@@ -146,11 +159,14 @@ class DemoWorld {
   }
 }
 
-/// O volume das pastas da demonstração e o `C:\` (disco do Windows), simulados.
+/// O volume das pastas da demonstração, o "HD 2" e o `C:\` (disco do Windows), simulados.
 class _Volumes implements VolumeProvider, PathResolver {
-  _Volumes(this.e, this.c);
+  _Volumes(this.e, this.c, this.f);
   final String e;
   final String c;
+
+  /// O "HD 2" (outro disco físico).
+  final String f;
 
   @override
   Future<List<VolumeInfo>> list() async => [
@@ -178,6 +194,26 @@ class _Volumes implements VolumeProvider, PathResolver {
       ],
     ),
     VolumeInfo(
+      guidPath: '$f\\',
+      mountPoints: ['$f\\'],
+      label: 'HD 2',
+      fileSystem: 'NTFS',
+      serial: 0x2F,
+      totalBytes: 1 << 40,
+      freeBytes: 1 << 39,
+      driveType: 'fixed',
+      physicalDisks: const [
+        PhysicalDiskInfo(
+          diskNumber: 2,
+          serial: 'DEMO-DISCO-2',
+          model: 'HD externo da demonstração',
+          sizeBytes: 1 << 40,
+          busType: 'usb',
+          identityConfidence: 'reliable',
+        ),
+      ],
+    ),
+    VolumeInfo(
       guidPath: '$c\\',
       mountPoints: const [r'C:\'],
       label: 'Windows',
@@ -193,7 +229,8 @@ class _Volumes implements VolumeProvider, PathResolver {
 
   @override
   ({String mountRoot, String volumeGuid}) resolve(String path) {
-    final root = p.isWithin(c, path) || p.equals(c, path) ? c : e;
+    bool under(String root) => p.isWithin(root, path) || p.equals(root, path);
+    final root = under(c) ? c : (under(f) ? f : e);
     return (mountRoot: '$root\\', volumeGuid: '$root\\');
   }
 }

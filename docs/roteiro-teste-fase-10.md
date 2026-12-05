@@ -7,6 +7,7 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 | Item | Pré-lançamento | Estado |
 | --- | --- | --- |
 | a. Saúde do backup (em quantos lugares estão as fotos, "Onde fica" e o que o FotoAtlas ainda não sabe) | `1.4.0-beta.1` | pronto para testar (a.1–a.6 automáticos) |
+| b. Copiar um HD para outro HD (2ª cópia, que nunca apaga) | `1.4.0-beta.2` | pronto para testar (b.1–b.6 automáticos) |
 
 ## Antes de começar
 
@@ -80,6 +81,30 @@ Em **Dispositivos**, **Escanear** o OneDrive (**Tudo**). Em alguns segundos: **C
 **a.8. "?" e Pergunte ao FotoAtlas.** Na página Saúde, o **?** explica a tela, os lugares e as cores. No campo **Pergunte ao FotoAtlas**, "minhas fotos estão seguras?", "o que é a regra 3-2-1?" e "o que é guardado fora de casa?" trazem a resposta certa primeiro, com o botão **Abrir a Saúde do backup**.
 > As respostas certas em primeiro lugar são conferidas automaticamente (`app\test\ask_test.dart`). **Para você olhar:** se os textos estão claros.
 
+## b. Copiar um HD para outro HD — 2ª cópia (1.4.0-beta.2)
+
+Abra a demonstração com `v1.4.0-beta.2` (comando em "Antes de começar"; troque `v1.4.0-beta.1` por `v1.4.0-beta.2`). Use as pastas do item a ("HD de backup") e o "HD" do item f do roteiro da Fase 9 (`C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD`, cadastrado e escaneado; ele faz o papel do 2º HD).
+
+**b.1. O atalho.** No **Início**, clique em **Copiar um HD para outro HD**: o assistente abre na opção **Copiar um HD para outro HD (2ª cópia)**, com a explicação ("Copia para o outro HD só o que ainda não está nele, com as mesmas pastas. Nunca apaga nem substitui nada…") e **sem** a parte de celulares. A mesma opção existe no topo do passo 1 de **Fazer backup para um HD**.
+> **[automático]** (captura `b1-assistente-2a-copia`).
+
+**b.2. Mesmo disco físico não vale.** Se origem e destino ficarem no mesmo disco físico (ex.: duas partições do mesmo HD), a origem aparece desligada com "… fica no mesmo disco físico que o HD … Uma 2ª cópia precisa ficar em outro disco: se ele falhar, as duas se perdem juntas."
+> **[automático]**, com dois discos simulados (captura `b2-mesmo-disco-bloqueado`). Na demonstração do seu PC não dá para ver: todas as pastas ficam no mesmo disco, e o disco deste PC não é identificado com certeza (o FotoAtlas não bloqueia o que não consegue afirmar; o painel da Saúde continua contando um lugar só).
+
+**b.3. Copiar.** Marque "HD de backup" como origem e o "HD" como destino. Siga os passos (escaneie o que for pedido).
+> **[automático]**.
+
+**b.4. As mesmas pastas.** No passo 5, a **Pasta no HD** já vem com o caminho da origem dentro do disco dela (`Saúde do backup\HD de backup`), com **Manter as pastas da origem**: no 2º HD a estrutura fica igual à do 1º (para um HD cadastrado inteiro, a raiz).
+> **[automático]** (captura `b4-mesmas-pastas`).
+
+**b.5. A prévia diz o que fica.** No passo 6: "Só no HD "HD": N arquivos — ficam como estão: nada é apagado nem substituído no HD de destino." Se houver arquivos repetidos na origem: "… cada conteúdo é copiado uma vez só"; se houver nome igual com outro conteúdo no destino: "… ganham "_1" no nome (nada é substituído)". Copie e espere **Pronto**.
+> **[automático]** (captura `b5-previa-so-no-hd2`). O core tem teste com repetidos, nome igual com outro conteúdo (`_1`), "só no destino" intocado e a 2ª rodada sem nada a copiar.
+
+**b.6. Fora de casa.** No fim, **Vai guardar "HD" fora de casa? Marcar como guardado fora de casa** marca o 2º HD (o mesmo "Onde fica" de Dispositivos). Na **Saúde**, as fotos copiadas passam para "Com cópia fora de casa" (na demonstração, só se o 2º HD estiver em outro disco; aqui é o mesmo disco do PC, então continuam em 1 lugar — o que é o certo).
+> **[automático]** (captura `b6-pronto-fora-de-casa`).
+
+**b.7. Pergunte ao FotoAtlas.** "como faço uma segunda cópia em outro HD?" traz a resposta certa primeiro, com o botão **Copiar um HD para outro HD**.
+> A resposta certa em primeiro lugar é conferida automaticamente (`app\test\ask_test.dart`). **Para você olhar:** se o texto está claro.
 ## Resultado
 
 Anote o que não funcionou ou ficou confuso (número do passo + o que aconteceu) e mande na conversa.

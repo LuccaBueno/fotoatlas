@@ -16,7 +16,11 @@ class BackupSession {
     this.folders = const {},
     this.template = '{original}',
     this.copyOperationIds = const [],
+    this.mirror = false,
   });
+
+  /// "Copiar um HD para outro HD (2ª cópia)" (Fase 10.2, ADR 0031).
+  final bool mirror;
 
   /// As origens escolhidas, na ordem do passo 1.
   final List<String> originIds;
@@ -39,6 +43,7 @@ class BackupSession {
     'folders': folders,
     'template': template,
     'copyOperationIds': copyOperationIds,
+    if (mirror) 'mirror': true,
   };
 
   /// Lê também a sessão da versão anterior (só celular: `phoneId`, `folder`
@@ -68,6 +73,7 @@ class BackupSession {
       copyOperationIds: j['copyOperationIds'] is List
           ? [for (final o in j['copyOperationIds'] as List) ?(o is String ? o : null)]
           : [?(legacyOp is String ? legacyOp : null)],
+      mirror: j['mirror'] == true,
     );
   }
 }
