@@ -354,6 +354,16 @@ Condições do usuário (2026-11-15):
   - CI: a 1ª rodada (89249b6) mostrou dois problemas de teste, não do app: o VHD novo tinha 64 MB, abaixo da margem de 64 MB que a cópia sempre deixa livre (a prévia recusava, como devia; 9eb4e82 usa 256 MB), e o `vhd_test` falhou no `diskpart` (0x8004255C) porque o serviço de discos do Windows não aceita dois `diskpart` juntos e os dois arquivos de VHD rodavam em paralelo. Correção (06ee753): etiqueta `vhd` e passo próprio na CI, um arquivo por vez (`-j 1`), sem mudar prazos. O teste da raiz do volume rodou de verdade (NTFS) no passo novo. CI 3× verde no commit 06ee753 (run 46310477563, tentativas 1–3). Pré-lançamento `v1.3.0-beta.10` publicado (2026-11-29, tag no commit 06ee753); SHA-256 das notas, do GitHub, do `.sha256` e do download novo iguais (1e557f20…9eca); `releases/latest` continua `v1.2.2`.
 - [ ] 9.h Teste do usuário (dezembro) com a `1.3.0-beta.10` e `docs\roteiro-teste-fase-9.md` e release `1.3.0` estável
 
+## Fase 10 — "Minhas fotos estão seguras?" (planejada em 2026-12-05; começa depois da `1.3.0` estável)
+Plano completo: `docs\fase-10-plano.md` (análise das 6 ideias do usuário, 3 ideias novas, ordem, critérios de aceite e testes). Decisões propostas: ADRs 0030–0034 (status "proposta"). **Nada implementado.** Antes de começar: respostas às perguntas da seção 7 do plano (schema v12 aditivo com `sources.place`, definição de "lugar", critérios do "o que já posso apagar", remoção da origem fora da fase, pastas de entrada só com o app aberto, juntar pastas em dois passos, modo de trabalho com `1.4.0-beta.N`).
+- [ ] 10.1 Saúde do backup (regra 3-2-1) + "O que o FotoAtlas ainda não sabe" (schema v12: `sources.place`) → `1.4.0-beta.1` (ADR 0030)
+- [ ] 10.2 Copiar o que falta para outro HD (espelho que nunca apaga, predefinição do assistente; bloqueio do mesmo disco físico) → `1.4.0-beta.2` (ADR 0031)
+- [ ] 10.3 "O que já posso apagar de…" (qualquer origem, celular incluído; só lista e CSV) + "E se eu apagar…?" → `1.4.0-beta.3` (ADR 0032)
+- [ ] 10.4 Lembretes de backup + rodízio do HD guardado fora de casa → `1.4.0-beta.4` (ADR 0033)
+- [ ] 10.5 Pastas de entrada (avisar fotos novas sem backup; nada copiado sozinho) → `1.4.0-beta.5` (ADR 0033)
+- [ ] 10.6 Pastas parecidas e juntar (reorganização + Limpar repetidos) → `1.4.0-beta.6` (ADR 0034)
+- [ ] 10.7 Teste do usuário com `docs\roteiro-teste-fase-10.md` e release `1.4.0` estável
+
 ---
 
 ## Registro de sessões
@@ -391,3 +401,4 @@ Condições do usuário (2026-11-15):
 - 2026-11-28 — Fase 9 (9.i) — Pré-lançamento v1.3.0-beta.8: o assistente de backup aceita qualquer origem (uma ou mais: celular, pasta do PC, HD, pendrive, cartão), com a origem nunca no mesmo lugar do destino e uma cópia por origem; regra "fluxos são genéricos por dispositivo" no CLAUDE.md; ADR 0029; roteiro f.1–f.11.
 - 2026-11-28 — Fase 9 (9.j) — Correções do teste de dezembro (mapa recortado, mundo uma vez, grupos sem sobreposição e roda no cursor; Desfazer visível e "Maior qualidade" nas Parecidas, com os nomes "Mesma foto (cópias) / Mesma cena / Todas, até as duvidosas"; rodapé da seleção com os arquivos do grupo; textos do Tipo e "escaneando…"; ordem do Pergunte; data da tela preta da demonstração) → `1.3.0-beta.9`.
 - 2026-11-29 — Fase 9 (9.k) — Bug real da beta.8: cópia para um HD cadastrado inteiro pausava como "disco desconectado" (a raiz do volume sem a barra não era reconhecida e o FotoAtlas tentava criá-la); corrigido, com resposta do Continuar e a tarefa pausada retomando sem duplicar. Ajustes do teste da beta.9 (mapa sem fim e sem bolhas cortadas, Parecidas, rodapé, prévia de cópia, assistente de backup) → `1.3.0-beta.10`.
+- 2026-12-05 — Planejamento da Fase 10 (só documentos) — `docs\fase-10-plano.md` com a análise das 6 ideias (saúde do backup, espelho para outro HD, o que já posso apagar, pastas de entrada, lembretes, juntar pastas), 3 ideias novas ("E se eu apagar…?", rodízio do HD fora de casa, "O que o FotoAtlas ainda não sabe"), ordem 10.1–10.7 e 7 perguntas ao usuário; ADRs 0030–0034 como proposta. Fase 10 planejada; começa depois da `1.3.0` estável (9.h).

@@ -1,0 +1,34 @@
+﻿# 0033 — Lembretes de backup e pastas de entrada: só leitura, só com o app aberto, avisos no Início, nada copiado sozinho
+
+- Status: proposta
+- Data: 2026-12-05
+
+## Contexto
+
+O usuário quer ser lembrado quando um dispositivo fica muito tempo sem backup e avisado quando chegam fotos novas em pastas como Downloads. A comparação não é guardada no catálogo; já existem a data de cada leitura (`scans`) e o histórico de cópias por origem e destino (`operations`/`operation_items`). Plano: `docs/fase-10-plano.md`, etapas 10.4 e 10.5.
+
+## Alternativas consideradas
+
+1. **"Não comparado há X dias".** Exigiria guardar comparações (tabela nova) e comparar não protege nada. Trocado por "não lido há X dias" e "último backup há X dias".
+2. **Serviço do Windows / início com o Windows / notificações do sistema.** Processo em segundo plano e dependência nova. Fora desta fase.
+3. **Copiar automaticamente o que chega nas pastas de entrada.** Contraria a regra 6 (prévia + confirmação). Descartada.
+
+## Decisão (proposta)
+
+**Lembretes (10.4)**
+- Por dispositivo: dias desde a última leitura completa e desde o último backup concluído (ou concluído com erros) daquela origem para cada HD de destino; cancelado não conta.
+- Padrão 30 dias; HD marcado "fora de casa" (ADR 0030): 90 dias, com "N fotos novas não estão nele" (rodízio). Desligável por dispositivo e no geral; "Lembrar em 7 dias".
+- Um aviso por dispositivo, só no Início; nunca janela que interrompe.
+
+**Pastas de entrada (10.5)**
+- Pasta cadastrada marcada como "pasta de entrada" (não celular). Com o app aberto: releitura incremental ao abrir, a cada 30 min e quando o Windows avisar mudança (`Directory.watch`, com espera de 1 min); se o aviso estourar, vale a releitura periódica.
+- Ignora `.crdownload`, `.part`, `.tmp` e arquivos que mudam durante a leitura. "Sem backup" = sem cópia conferida fora do disco da pasta.
+- Aviso "N fotos novas em <pasta> — M sem backup" com "Fazer backup" (assistente com a origem preenchida). Nada é copiado sozinho.
+- Teste de arquitetura: o módulo não importa nada que grave.
+
+Configurações em `settings`; sem migração.
+
+## Consequências
+
+- Sem dependência nova. Se o usuário quiser notificações do Windows depois, isso vira outra decisão (dependência e licença a avaliar).
+- Releituras periódicas usam o scan com checkpoint em isolate (sem travar a interface) e cedem a vez a tarefas do usuário.
