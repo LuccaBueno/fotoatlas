@@ -4,6 +4,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+### Testes
+- **Roteiro de teste automático:** os passos j.1 e j.4–j.9 de `docs\roteiro-teste-fase-9.md` (mapa no zoom mínimo, dar a volta, ⛶ e Fiji inteira; Desfazer e "Maior qualidade" no Comparar lado a lado; rodapé da seleção com 4 arquivos; aviso e "Pular" da prévia de cópia; passo 1 e passos 5/6 do assistente de backup, com a pasta nova em vários níveis e a cópia conferida no disco) viraram testes de interface com o app de verdade numa janela e a demonstração sintética (`app\integration_test\roteiro_j_test.dart`). A CI roda esses testes a cada mudança e guarda as capturas de tela de cada passo como artefato (`capturas-roteiro-tentativa-N`). O roteiro marca o que ficou automático e o que continua para o olho humano.
+- A CI também roda nos ramos de correção das versões estáveis (`release/1.2.x`, `release/1.3.x`).
+
 ## [1.3.0-beta.10] — 2026-11-29 (pré-lançamento)
 
 Traz tudo da `1.3.0-beta.9`, a correção de uma cópia que travava no uso real e os ajustes do teste da beta.9. Sem mudança no catálogo (continua na versão 11): uma cópia pausada pela beta.8 ou pela beta.9 continua de onde parou. Roteiro de teste: item j de `docs\roteiro-teste-fase-9.md`.

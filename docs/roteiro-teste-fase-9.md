@@ -16,7 +16,7 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 | g. Pergunte ao FotoAtlas | `1.3.0-beta.6` | pronto para testar |
 | h. O componente dos celulares volta sozinho depois de cair | `1.3.0-beta.7` | pronto para testar |
 | i. Correções do teste de dezembro (mapa, Parecidas, seleção, filtros, Pergunte) | `1.3.0-beta.9` | pronto para testar |
-| j. Cópia para um HD inteiro que travava, e ajustes do teste da beta.9 | `1.3.0-beta.10` | pronto para testar |
+| j. Cópia para um HD inteiro que travava, e ajustes do teste da beta.9 | `1.3.0-beta.10` | pronto para testar (j.1 e j.4–j.9 automáticos) |
 
 **Para o teste de dezembro, use a `1.3.0-beta.10`:** ela traz tudo da tabela, com as correções pedidas no teste de dezembro (item i) e no teste da beta.9 (item j). A beta.7 corrigiu uma falha das betas anteriores (e da 1.2.1): se o componente que lê os celulares caísse, ele não voltava mais até fechar o FotoAtlas. A beta.8 faz o backup do item f valer para qualquer origem, não só celular. Nos comandos abaixo, onde estiver `v1.3.0-beta.N`, `v1.3.0-beta.7`, `v1.3.0-beta.8` ou `v1.3.0-beta.9`, use `v1.3.0-beta.10`.
 
@@ -422,11 +422,21 @@ O que foi pedido no teste de dezembro da `1.3.0-beta.8`. Abra a demonstração c
 
 O que foi pedido depois do teste da `1.3.0-beta.9` e do uso real da beta.8. Abra a demonstração com `v1.3.0-beta.10` (comando em "Antes de começar"); as pastas já cadastradas continuam valendo. Os passos usam as pastas "Viagens (mapa)", "Fotos agrupadas", "Fotos parecidas", "Destino agrupadas" (do b.5) e o "HD" do item f.
 
+**Passos automáticos (desde 2026-12-05).** Os passos marcados com **[automático]** rodam sozinhos a cada mudança no código, na CI: o FotoAtlas de verdade abre numa janela, com as mesmas pastas sintéticas da demonstração (geradas pelos mesmos geradores do `run-app.ps1`, numa pasta nova do temp), e o teste clica, digita, rola e confere cada frase e cada número do passo, como você faria. A cada passo ele salva uma captura de tela; na CI elas ficam no artefato **capturas-roteiro** de cada execução (GitHub › Actions › a execução › Artifacts). Nesses passos, no teste manual, basta olhar as capturas ou repetir só o que está em **"Para você olhar"**. Para rodar no seu computador (abre e fecha o FotoAtlas algumas vezes; não mexa no mouse enquanto roda, leva uns 2 minutos):
+```powershell
+cd C:\dev\fotoatlas\app
+flutter test integration_test -d windows
+Get-ChildItem C:\dev\fotoatlas\app\build\capturas-roteiro
+```
+Ficam para o teste manual: j.2, j.3 e j.10 inteiros, e os itens "Para você olhar" de j.1, j.4 e j.9.
+
 **j.1. Backup para uma "Pasta no HD" que não existe, em vários níveis.** No **Início**, clique em **Fazer backup para um HD**. No passo 1, marque a pasta "Viagens (mapa)" como origem e escolha o "HD" como destino. Siga até o passo 5 (escaneie o que for pedido). Em **Pasta no HD**, apague o texto e digite devagar `Trilhas\2025\Serra`: a linha de baixo muda **a cada tecla** ("as fotos vão para C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Trilhas\2025\Serra"). Com **Manter as pastas da origem**, o quadro "Como vai ficar no HD" mostra `Trilhas` › `2025` › `Serra`, cada uma com o ícone de pasta nova e "· pasta nova", e as pastas da origem **dentro** delas (antes apareciam direto na raiz do HD). **Continuar**: o passo 6 diz "… para C:\…\HD\Trilhas\2025\Serra" e lista "N pastas novas vão ser criadas (nada que já existe é mexido): …". Copie e espere "Pronto". Confira no disco:
 ```powershell
 Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Trilhas' -Recurse | Select-Object FullName
 ```
 Os arquivos estão em `Trilhas\2025\Serra\…`, nas mesmas pastas da prévia.
+
+> **[automático]** Todo o j.1: a linha de baixo conferida a cada tecla, as três pastas novas com as pastas da origem dentro, o passo 6, a cópia até "Pronto: 12 arquivos copiados e conferidos" e os 12 arquivos no disco, iguais aos da origem (capturas `j1-*`). **Para você olhar:** se o quadro "Como vai ficar no HD" está fácil de entender (captura `j1-passo5-arvore-pastas-novas`).
 
 **j.2. "Copiar para…" e Comparar para uma pasta que não existe.** Na **Biblioteca**, filtre pelo dispositivo "Viagens (mapa)", marque duas fotos e clique em **Copiar para…**. Escolha o destino "Destino agrupadas" e, em **Pasta dentro do destino**, digite `Novas\2026\Viagem`. A prévia mostra "Para: C:\…\Destino agrupadas\Novas\2026\Viagem" e "3 pastas novas vão ser criadas: Novas, Novas\2026, Novas\2026\Viagem…" (mais as de mês, conforme "Como organizar"). Copie e espere "Concluída — tudo conferido" em **Tarefas**. Repita pelo **Comparar** ("Viagens (mapa)" no lado A, "Destino agrupadas" no B, **Copiar para B** com a pasta `Outra\Nova`). Confira:
 ```powershell
@@ -446,15 +456,27 @@ Clique em **Continuar**: "A cópia continuou (hh:mm:ss)." e a tarefa termina "Co
 
 **j.4. Mapa: arrastar sem fim, nada cortado, ⛶ no melhor centro.** Na **Biblioteca › Mapa** ("Viagens (mapa)"), afaste até o mais afastado: o mundo aparece uma vez, com uma pequena faixa lisa de cada lado, e o **2** de Fiji aparece **inteiro** (antes ficava cortado à direita). Arraste para a esquerda e para a direita várias vezes: o mundo dá a volta sem parar (dá para pôr o Pacífico ou a Ásia no meio), cada bolinha aparece uma vez só e nenhuma fica cortada na borda. Para o ⛶: aproxime o Japão e Fiji (Pacífico) até só os dois aparecerem, clique em **Ver as fotos desta área** e volte para **Mapa**; arraste até a Europa ficar no meio e clique em **Ver todos os locais** (⛶): o mapa centra no **Pacífico**, com Tóquio e Fiji inteiros na tela. Tire o filtro "Área do mapa" no fim.
 
+> **[automático]** Zoom mínimo (o mundo uma vez, com a folga dos lados), o **2** de Fiji inteiro, 8 arrastos para o lado passando pela linha de data sem repetir nem cortar bolinha, e o ⛶ inteiro como descrito (Japão + Fiji, "Ver as fotos desta área", Europa no meio, ⛶ no Pacífico) (capturas `j4-*`). **Para você olhar:** arraste com o mouse de verdade algumas vezes e veja se o movimento é suave e os contornos não "pulam" ao dar a volta.
+
 **j.5. Desfazer atualiza a comparação.** Em **Parecidas**, no grupo da praia, **Comparar lado a lado** (4 fotos). Clique em **Tirar do grupo** numa delas: ficam 3. Clique em **Desfazer** no aviso: a foto **volta na hora** para a janela aberta (4 fotos, no mesmo lugar de antes), sem fechar e abrir.
+
+> **[automático]** Inteiro, com o aviso e o **Desfazer** clicável por cima da comparação (capturas `j5-*`).
 
 **j.6. Maior qualidade: a original.** Na mesma comparação, o selo **Maior qualidade** está em `IMG_0101.jpg` (a "Referência"), não em `IMG_0101_editada.jpg`, mesmo com a editada maior (14,8 KB × 14,0 KB). Tire a `IMG_0101.jpg` do grupo: o selo passa para outra (ou some, se não houver como decidir); **Desfazer**: volta para a `IMG_0101.jpg`.
 
+> **[automático]** Inteiro, inclusive a conferência de que a editada é maior em bytes (capturas `j6-*`).
+
 **j.7. Rodapé da seleção.** Na Biblioteca, filtre por "Fotos agrupadas" e marque **só** o `IMG_1001.JPG` (RAW+JPEG) e o `IMG_2001.JPG` (Live), que já foram copiados no b.5/i.7. O rodapé diz **"2 itens · … · 4 arquivos"** (antes: 8) e, ao lado, "cada um já tem cópia conferida em outro lugar". Clique em **Copiar para…** com outro destino: a prévia diz "Vai copiar 4 arquivos", o mesmo número.
+
+> **[automático]** Inteiro (a cópia do b.5/i.7 é feita antes, pela cópia segura) (captura `j7-rodape-4-arquivos`).
 
 **j.8. Prévia avisa o que já tem cópia.** Com os mesmos dois marcados, **Copiar para…** com destino "HD": a prévia mostra "2 itens já têm cópia conferida em: Destino agrupadas. Copiar de novo dá mais uma cópia em outro lugar." e a cópia continua permitida (cancele). Agora escolha o destino "Destino agrupadas" e a pasta `Mais uma`: a prévia diz que os itens já estão em "Destino agrupadas" e mostra **Pular os que já têm cópia neste destino** (marcado: nada a copiar). Desmarque: "… vão ganhar mais uma cópia na pasta escolhida" e o botão vira **Copiar 4 arquivos**. Cancele (ou copie, se quiser ver a cópia extra em `Destino agrupadas\Mais uma`).
 
+> **[automático]** Inteiro, até "Copiar 4 arquivos" com "Pular…" desmarcado (capturas `j8-*`).
+
 **j.9. Backup, passo 1, sem confusão.** No **Início › Fazer backup para um HD**: nenhuma origem vem marcada. Marque o "HD" em **Pastas** (como origem) e depois escolha o "HD" como **HD de destino**: ele **sai das origens** (desmarcado, apagado, com "é o destino" e "É o HD de destino: não pode ser origem do mesmo backup."), sem erro no rodapé. Escolha **Escolher uma pasta…** › `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular`: ela aparece desligada, com o motivo ("fica dentro do HD de destino…") nela mesma. Troque o destino para "Destino agrupadas": o "HD" e a pasta voltam a poder ser marcados (sem virem marcados). O disco do Windows: em **Dispositivos › Adicionar dispositivo**, cadastre a unidade `C:\` (**não escaneie**) e abra o assistente de novo: o `C:\` **não** aparece em "HD de destino" (há a linha "O disco do Windows (C:) não aparece como destino…") e, em "Unidades", traz o aviso "Vai ler o disco do Windows inteiro… Prefira "Escolher uma pasta…"". Feche o assistente e, em **Dispositivos**, esqueça a unidade `C:\` (só o cadastro).
+
+> **[automático]** Tudo o que aparece no passo 1: nada marcado, o "HD" saindo das origens, a pasta escolhida desligada com o motivo, a troca de destino e o disco do Windows fora dos destinos e com o aviso como origem (capturas `j9-*`). No teste automático, o `C:\` é simulado (uma pasta do temp marcada como disco do Windows) e a janela "Escolher uma pasta…" do Windows é trocada pela resposta da pasta, para nunca tocar no seu disco. **Para você olhar:** a janela de verdade do "Escolher uma pasta…" e o `C:\` de verdade cadastrado (sem escanear), como descrito acima.
 
 **j.10. A tarefa travada do uso real** (no FotoAtlas instalado, com o catálogo de verdade, depois de instalar a beta.10): em **Tarefas**, a cópia para "LuccaHD › Trilhas" pausada pela beta.8 continua com **Continuar**, sem recomeçar e sem duplicar. Passo a passo na conversa da beta.10.
 
