@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter/services.dart';
 import 'package:fotoatlas_core/fotoatlas_core.dart';
 import 'package:fotoatlas_core/fotoatlas_core.dart' as fotoatlas show startInstaller;
@@ -33,7 +34,12 @@ class FotoAtlasApp extends StatefulWidget {
     this.firstRunGuide = true,
     this.startInstaller = fotoatlas.startInstaller,
     this.exitProcess = _exitProcess,
+    this.testOverrides = const [],
   });
+
+  /// Providers trocados nos testes de interface (ex.: o seletor de pasta, que
+  /// abriria uma janela do Windows). Vazio no app.
+  final List<Override> testOverrides;
 
   /// Mostra o guia de primeiros passos se ainda não foi visto (testes desligam).
   final bool firstRunGuide;
@@ -208,6 +214,7 @@ class FotoAtlasAppState extends State<FotoAtlasApp> {
             backupStoreProvider.overrideWithValue(CatalogBackupStore(SettingsStore(core.catalog.db))),
             takeoutBackendProvider.overrideWithValue(CoreTakeoutBackend(core)),
             updateInstallerLauncherProvider.overrideWithValue(installUpdateAndExit),
+            ...widget.testOverrides,
           ],
           child: _app(AppShell(firstRunGuide: widget.firstRunGuide), navigatorKey: _navigatorKey),
         );
