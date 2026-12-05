@@ -131,12 +131,66 @@ void main() {
     final compare = [for (final id in ids.values) find.byKey(ValueKey('similar-compare-$id'))];
     await untilTrue(tester, () => compare.any((f) => f.evaluate().isNotEmpty));
     await tapAndSettle(tester, compare.firstWhere((f) => f.evaluate().isNotEmpty), 800);
-    final remove = find.text('Tirar do grupo');
-    await untilTrue(tester, () => remove.evaluate().length == 4);
-    expect(remove, findsNWidgets(4), reason: 'o grupo da praia tem 4 fotos');
+    // A faixa da comparação só monta as fotos visíveis (a tela da CI é menor):
+    // percorre de ponta a ponta para saber quais estão nela.
+    final dialog = find.byKey(const ValueKey('similar-compare'));
+    ScrollPosition strip() => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: dialog,
+                matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.right),
+              )
+              .first,
+        )
+        .position;
+    final photoKeys = find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('similar-photo-'),
+    );
+    Future<Set<int>> inCompare() async {
+      final seen = <int>{};
+      for (var x = 0.0; ; x += strip().viewportDimension / 2) {
+        final pos = strip();
+        pos.jumpTo(x.clamp(0, pos.maxScrollExtent));
+        await settle(tester, 200);
+        for (final e in photoKeys.evaluate()) {
+          seen.add(int.parse((e.widget.key! as ValueKey<String>).value.substring('similar-photo-'.length)));
+        }
+        if (x >= strip().maxScrollExtent) break;
+      }
+      strip().jumpTo(0);
+      await settle(tester, 200);
+      return seen;
+    }
+
+    Future<Set<int>> waitFor(int n) async {
+      var seen = <int>{};
+      final deadline = DateTime.now().add(const Duration(seconds: 30));
+      while (DateTime.now().isBefore(deadline)) {
+        seen = await inCompare();
+        if (seen.length == n) break;
+      }
+      return seen;
+    }
+
+    /// Rola a faixa até a foto [id] e devolve o achador dela.
+    Future<Finder> reveal(int id, String key) async {
+      final f = find.byKey(ValueKey('$key-$id'));
+      for (var x = 0.0; f.evaluate().isEmpty && x <= strip().maxScrollExtent; x += strip().viewportDimension / 2) {
+        strip().jumpTo(x.clamp(0, strip().maxScrollExtent));
+        await settle(tester, 200);
+      }
+      await tester.ensureVisible(f);
+      await settle(tester, 300);
+      return f;
+    }
+
+    final all = ids.values.toSet();
+    expect(await waitFor(4), all, reason: 'o grupo da praia tem 4 fotos');
 
     // j.6: o selo na original, não na editada.
     Finder best(String n) => find.byKey(ValueKey('similar-best-${ids[n]}'));
+    await reveal(ids['IMG_0101.jpg']!, 'similar-photo');
     await until(tester, best('IMG_0101.jpg'));
     expect(best('IMG_0101_editada.jpg'), findsNothing);
     await shot(tester, 'j6-maior-qualidade-na-original');
@@ -144,34 +198,33 @@ void main() {
     // j.5: tirar uma (a editada) → 3; Desfazer → ela volta na hora, sem fechar e abrir.
     final removed = find.byKey(const ValueKey('similar-removed'));
     final undo = find.descendant(of: removed, matching: find.text('Desfazer'));
-    await tapAndSettle(tester, find.byKey(ValueKey('similar-remove-${ids['IMG_0101_editada.jpg']}')));
-    await untilTrue(tester, () => remove.evaluate().length == 3);
-    expect(remove, findsNWidgets(3));
+    await tapAndSettle(tester, await reveal(ids['IMG_0101_editada.jpg']!, 'similar-remove'));
     await until(tester, undo);
     await settle(tester, 500);
     await shot(tester, 'j5-tirou-uma-desfazer-visivel');
     expect(undo.hitTestable(), findsOneWidget, reason: 'Desfazer por cima da comparação');
+    expect(await waitFor(3), all.difference({ids['IMG_0101_editada.jpg']}));
+    await until(tester, undo);
     await tapAndSettle(tester, undo);
-    await untilTrue(tester, () => remove.evaluate().length == 4);
-    expect(remove, findsNWidgets(4), reason: 'a foto volta para a janela aberta');
-    expect(find.byKey(ValueKey('similar-photo-${ids['IMG_0101_editada.jpg']}')), findsOneWidget);
-    expect(find.byKey(const ValueKey('similar-compare')), findsOneWidget, reason: 'a janela continuou aberta');
+    expect(await waitFor(4), all, reason: 'a foto volta para a janela aberta');
+    expect(dialog, findsOneWidget, reason: 'a janela continuou aberta');
+    await reveal(ids['IMG_0101_editada.jpg']!, 'similar-photo');
     await shot(tester, 'j5-desfazer-voltou-4');
 
     // j.6: tirar a original → o selo sai dela; Desfazer → volta para ela.
     await untilTrue(tester, () => removed.evaluate().isEmpty, seconds: 10);
-    await tapAndSettle(tester, find.byKey(ValueKey('similar-remove-${ids['IMG_0101.jpg']}')));
-    await untilTrue(tester, () => remove.evaluate().length == 3);
+    await tapAndSettle(tester, await reveal(ids['IMG_0101.jpg']!, 'similar-remove'));
+    await until(tester, undo);
+    expect(await waitFor(3), all.difference({ids['IMG_0101.jpg']}));
     expect(best('IMG_0101.jpg'), findsNothing);
     await shot(tester, 'j6-sem-a-original');
     await until(tester, undo);
-    await settle(tester, 500);
     await tapAndSettle(tester, undo);
-    await untilTrue(tester, () => remove.evaluate().length == 4);
+    expect(await waitFor(4), all);
+    await reveal(ids['IMG_0101.jpg']!, 'similar-photo');
     await until(tester, best('IMG_0101.jpg'));
     await shot(tester, 'j6-desfazer-selo-de-volta');
   });
-
   testWidgets('j.4: mapa no zoom mínimo, dá a volta sem fim, Fiji inteira e ⛶ no Pacífico', (tester) async {
     final w = (await tester.runAsync(() => DemoWorld.open(tester, [DemoWorld.viagens])))!;
     final ids = <String, int>{};
