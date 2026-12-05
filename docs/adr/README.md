@@ -49,8 +49,8 @@ Modelo:
 | [0027](0027-limpar-repetidos.md) | Limpar repetidos: mesmo conteúdo no mesmo dispositivo, reconferido na hora, só para a Lixeira (helper recusa remoção definitiva); `operations` refeita na v11 | aceita |
 | [0028](0028-backup-do-celular-e-perguntas.md) | Backup do celular em um assistente (reaproveita escaneamento, comparação e cópia segura; sessão retomável) e "Pergunte ao FotoAtlas" (base offline) | aceita |
 | [0029](0029-backup-de-qualquer-origem.md) | Backup para um HD de qualquer origem (uma ou mais: celular, pasta do PC, HD, pendrive, cartão); origem nunca no mesmo lugar do destino; uma cópia por origem; fluxos genéricos por dispositivo | aceita |
-| [0030](0030-saude-do-backup.md) | Saúde do backup: conteúdo contado em "lugares" (disco físico), marcação "Onde fica" (schema v12), nunca "tudo seguro" com pendência | proposta |
-| [0031](0031-espelhar-para-outro-hd.md) | Copiar o que falta para outro HD: espelho que nunca apaga, pelo assistente de backup | proposta |
-| [0032](0032-o-que-ja-posso-apagar.md) | "O que já posso apagar de…" e "E se eu apagar…?": só mostram e exportam; o app nunca apaga da origem | proposta |
-| [0033](0033-lembretes-e-pastas-de-entrada.md) | Lembretes de backup e pastas de entrada: só leitura, só com o app aberto, nada copiado sozinho | proposta |
-| [0034](0034-juntar-pastas-repetidas.md) | Pastas parecidas: achar é só leitura; juntar = mover os únicos pela reorganização + Limpar repetidos | proposta |
+| [0030](0030-saude-do-backup.md) | Saúde do backup: conteúdo contado em "lugares" (disco físico), marcação "Onde fica" (schema v12), nunca "tudo seguro" com pendência | aceita |
+| [0031](0031-espelhar-para-outro-hd.md) | Copiar o que falta para outro HD: espelho que nunca apaga, pelo assistente de backup | aceita |
+| [0032](0032-o-que-ja-posso-apagar.md) | "O que já posso apagar de…" e "E se eu apagar…?": só mostram e exportam; o app nunca apaga da origem | aceita |
+| [0033](0033-lembretes-e-pastas-de-entrada.md) | Lembretes de backup e pastas de entrada: só leitura, só com o app aberto, nada copiado sozinho | aceita |
+| [0034](0034-juntar-pastas-repetidas.md) | Pastas parecidas: achar é só leitura; juntar = mover os únicos pela reorganização + Limpar repetidos | aceita |

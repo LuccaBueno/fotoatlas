@@ -1,7 +1,9 @@
 ﻿# 0033 — Lembretes de backup e pastas de entrada: só leitura, só com o app aberto, avisos no Início, nada copiado sozinho
 
-- Status: proposta
-- Data: 2026-12-05
+- Status: aceita
+- Data: 2026-12-05 (proposta e aceita no mesmo dia)
+
+Aceita pelo usuário em 2026-12-05 (resposta 5 da seção 7 do plano): as pastas de entrada funcionam só com o app aberto; lembretes como propostos.
 
 ## Contexto
 
@@ -13,7 +15,7 @@ O usuário quer ser lembrado quando um dispositivo fica muito tempo sem backup e
 2. **Serviço do Windows / início com o Windows / notificações do sistema.** Processo em segundo plano e dependência nova. Fora desta fase.
 3. **Copiar automaticamente o que chega nas pastas de entrada.** Contraria a regra 6 (prévia + confirmação). Descartada.
 
-## Decisão (proposta)
+## Decisão
 
 **Lembretes (10.4)**
 - Por dispositivo: dias desde a última leitura completa e desde o último backup concluído (ou concluído com erros) daquela origem para cada HD de destino; cancelado não conta.

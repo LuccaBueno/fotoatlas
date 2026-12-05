@@ -1,8 +1,8 @@
 ﻿# Fase 10 — Plano: "Minhas fotos estão seguras?"
 
-- Status: **planejada** (2026-12-05). Nada implementado. Começa só depois da `1.3.0` estável (item 9.h do ROADMAP: teste da `1.3.0-beta.10` e revisão completa).
+- Status: **planejada; decisões aceitas pelo usuário em 2026-12-05** (seção 7). Nada implementado. Começa só depois da `1.3.0` estável (item 9.h do ROADMAP: teste da `1.3.0-beta.10` e revisão completa).
 - Objetivo central do usuário: **saber o que tem backup, copiar só o que falta, sem repetidos, e nunca perder uma foto.**
-- Decisões propostas: ADRs [0030](adr/0030-saude-do-backup.md), [0031](adr/0031-espelhar-para-outro-hd.md), [0032](adr/0032-o-que-ja-posso-apagar.md), [0033](adr/0033-lembretes-e-pastas-de-entrada.md) e [0034](adr/0034-juntar-pastas-repetidas.md) (todas com status "Proposta").
+- Decisões: ADRs [0030](adr/0030-saude-do-backup.md), [0031](adr/0031-espelhar-para-outro-hd.md), [0032](adr/0032-o-que-ja-posso-apagar.md), [0033](adr/0033-lembretes-e-pastas-de-entrada.md) e [0034](adr/0034-juntar-pastas-repetidas.md) (aceitas em 2026-12-05).
 
 Exemplos deste documento usam nomes genéricos ("HD de backup", "uma pasta da Área de Trabalho"): o repositório é público.
 
@@ -76,7 +76,7 @@ Escala de complexidade: **P** (até ~3 dias, só app ou só core pequeno), **M**
   - apagar na galeria do celular por data e levar junto o que não estava na lista → a lista é agrupada **por mês e por pasta** com o selo "este mês inteiro pode ser apagado" ou "faltam 3 deste mês — veja quais";
   - no celular, "Excluir" costuma ir para a lixeira do aparelho por 30 dias — o texto lembra disso.
 - **Migração: não** (limites em `settings`). **Dependências:** 10.1 (contagem de lugares).
-- **Tela:** página aberta pelo cartão do dispositivo ("Pode liberar 8,4 GB") e pelo Pergunte. Topo: "Do celular X, **2.310 fotos e vídeos (8,4 GB) já têm cópia conferida em 2 lugares**". Três abas: "Pode apagar" (agrupada por mês e pasta, com miniaturas e "este mês inteiro"), "Ainda não" (com o motivo: "só 1 cópia", "não conferido", "cópias não vistas há 41 dias") e "Confirme as cópias". Botões: "Exportar lista (CSV)" (você escolhe onde salvar; nunca sobrescreve um arquivo existente) e "Ver na Biblioteca". Configuração no próprio topo: "Exigir cópias em [2] lugares".
+- **Tela:** página aberta pelo cartão do dispositivo ("Pode liberar 8,4 GB") e pelo Pergunte. Topo: "Do celular X, **2.310 fotos e vídeos (8,4 GB) já têm cópia conferida em 2 lugares**". Três abas: "Pode apagar" (agrupada por mês e pasta, com miniaturas e "este mês inteiro"), "Ainda não" (com o motivo: "só 1 cópia", "não conferido", "cópias não vistas há 41 dias") e "Confirme as cópias". Botões: "Exportar lista (CSV)" (você escolhe onde salvar; nunca sobrescreve um arquivo existente) e "Ver na Biblioteca". Configuração no próprio topo: "Exigir cópias em [2] lugares" (de 1 a 3; nunca menos de 1).
 
 ### Ideia 4 — Pasta de entrada (vigiar pastas)
 
@@ -125,7 +125,7 @@ Escala de complexidade: **P** (até ~3 dias, só app ou só core pequeno), **M**
 - **Lembrete "não comparado há X dias" ao pé da letra:** guardar o histórico de comparações exigiria tabela nova e não protege nada. "Não lido há X dias" e "último backup há X dias" medem o que importa sem migração.
 - **Vigiar celular como pasta de entrada:** exige cabo, desbloqueio e leitura lenta; o lembrete resolve melhor.
 - **Notificações do Windows e rodar na inicialização:** fora desta fase (dependência nova e processo em segundo plano, contra "segurança antes de desempenho"); os avisos ficam no Início.
-- **Apagar da origem pelo app (mesmo de pasta do PC, para a Lixeira):** contraria o ADR 0027 ("nunca entre dispositivos diferentes") e a spec §15 ("Remoção de originais" fora do MVP). Fica como **pergunta para você** (seção 7); o plano assume que não.
+- **Apagar da origem pelo app (mesmo de pasta do PC, para a Lixeira):** contraria o ADR 0027 ("nunca entre dispositivos diferentes") e a spec §15 ("Remoção de originais" fora do MVP). **Decidido em 2026-12-05 (seção 7, resposta 4): não nesta fase.**
 
 ## 4. Ideias novas (até 3)
 
@@ -137,7 +137,7 @@ Escala de complexidade: **P** (até ~3 dias, só app ou só core pequeno), **M**
 
 ## 5. Ordem de implementação
 
-Cada etapa é entregável sozinha como pré-lançamento `1.4.0-beta.N` (instalador + `.sha256` + notas curtas), com CI verde 3 rodadas seguidas, roteiro de teste `docs\roteiro-teste-fase-10.md` atualizado, "?" da tela, respostas novas no Pergunte ao FotoAtlas e cenário de demonstração. Modo de trabalho proposto igual ao da Fase 9 (um item por vez, beta sem esperar aprovação, teste do usuário no fim) — a confirmar.
+Cada etapa é entregável sozinha como pré-lançamento `1.4.0-beta.N` (instalador + `.sha256` + notas curtas), com CI verde 3 rodadas seguidas, roteiro de teste `docs\roteiro-teste-fase-10.md` atualizado, "?" da tela, respostas novas no Pergunte ao FotoAtlas e cenário de demonstração. Modo de trabalho decidido (resposta 7): igual ao da Fase 9 — um item por vez, beta publicada sem esperar aprovação, e o usuário testa no fim de cada etapa.
 
 ### 10.1 Saúde do backup + "O que o FotoAtlas ainda não sabe" → `1.4.0-beta.1`
 - **Core:** schema v12 (`sources.place`), migração aditiva com cópia conferida do catálogo antes (como as anteriores); `HealthService` (contagem por conteúdo em lugares, mínimo garantido com discos incertos, fora de casa/nuvem, pendências); `FilterKind.places`; CLI `health` e `sources set-place`.
@@ -193,7 +193,7 @@ Cada etapa é entregável sozinha como pré-lançamento `1.4.0-beta.N` (instalad
 
 ---
 
-## 7. Perguntas que precisam da sua decisão
+## 7. Perguntas e decisões do usuário
 
 1. **Marcação "Onde fica" no schema v12** (coluna `sources.place`, migração aditiva) ou guardada em `settings` (sem migração, mas o painel fica mais lento e o filtro da Biblioteca mais complicado)? Recomendação: **coluna (v12)**.
 2. **"Lugar" = disco físico**, e disco de identidade incerta conta como "talvez o mesmo" (número mínimo garantido)? Recomendação: **sim**.
@@ -202,3 +202,17 @@ Cada etapa é entregável sozinha como pré-lançamento `1.4.0-beta.N` (instalad
 5. **Pastas de entrada só com o app aberto** (sem serviço nem início junto com o Windows)? Recomendação: **sim**.
 6. **Juntar pastas em dois passos** (reorganizar + Limpar repetidos) em vez de uma operação única, e por último na fase? Recomendação: **sim**.
 7. **Modo de trabalho igual ao da Fase 9** (um item por vez, pré-lançamento `1.4.0-beta.N` sem esperar aprovação, teste do usuário no fim)? Recomendação: **sim**.
+
+### Decisões (2026-12-05)
+
+O usuário aceitou todas as recomendações:
+
+1. **"Onde fica"** (em casa / fora de casa / nuvem): coluna nova `sources.place` no catálogo **v12**, migração só aditiva, com a cópia conferida automática `pre-migracao` antes (ADR 0030).
+2. **"Lugar" = disco físico**; discos não identificados com certeza contam como "talvez o mesmo disco", e o painel mostra o **mínimo garantido** (ADR 0030).
+3. **"O que já posso apagar"**: padrão de **2 lugares além da origem** (um deles um HD) e cópias vistas nos últimos **30 dias**, configurável (mínimo 1 lugar) (ADR 0032).
+4. **O app não remove nada da origem nesta fase**: só lista, explica e exporta; o ADR 0027 e a spec §15 continuam valendo (ADR 0032).
+5. **Pastas de entrada só com o app aberto** (ADR 0033).
+6. **Juntar pastas em dois passos**, no fim da fase, e a primeira etapa a sair se faltar tempo (ADR 0034).
+7. **Modo de trabalho igual ao da Fase 9**: um item por vez, pré-lançamento `1.4.0-beta.N` publicado sem esperar aprovação, e o usuário testa no fim de cada etapa.
+
+A Fase 10 só começa depois da `1.3.0` estável (item 9.h do ROADMAP).

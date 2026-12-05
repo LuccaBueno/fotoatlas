@@ -1,7 +1,9 @@
 ﻿# 0030 — Saúde do backup: conteúdo contado em "lugares" (disco físico), marcação "Onde fica" (schema v12) e nunca "tudo seguro" com pendência
 
-- Status: proposta
-- Data: 2026-12-05
+- Status: aceita
+- Data: 2026-12-05 (proposta e aceita no mesmo dia)
+
+Aceita pelo usuário em 2026-12-05 (respostas 1 e 2 da seção 7 do plano): "Onde fica" é a coluna nova `sources.place` no catálogo v12, migração só aditiva, com a cópia conferida automática `pre-migracao` antes; "lugar" = disco físico, e discos não identificados com certeza contam como "talvez o mesmo disco", com o painel mostrando o mínimo garantido.
 
 ## Contexto
 
@@ -14,7 +16,7 @@ O objetivo central do usuário é saber o que tem backup e nunca perder uma foto
 3. **Lugar = disco físico** (`physical_disks`), celular pelo serial. Reflete o que falha junto. Escolhida.
 4. Marcação "Onde fica" em `settings` (sem migração) × coluna em `sources` (migração aditiva). A conta é uma consulta SQL por conteúdo; com a marcação em JSON, ela teria de ser montada fora do SQL e o filtro da Biblioteca ficaria mais lento e mais complexo.
 
-## Decisão (proposta)
+## Decisão
 
 - **Lugar** = disco físico de identidade confiável ou confirmada pelo usuário; celular = um lugar; fonte sem disco conhecido = ela mesma. Discos de identidade fraca/desconhecida contam como "talvez o mesmo disco": o número mostrado é o **mínimo garantido**, com aviso "N podem estar em mais lugares — confirme os discos".
 - Conta por **conteúdo** (SHA-256 + tamanho). Só cópias `present`, conferidas e não corrompidas; fonte esquecida não conta; fonte desconectada conta pelo último escaneamento (regra 9), com a data; `missing`, `cloud_only` e ilegíveis não contam. Itens agrupados (ADR 0024) ficam na pior situação entre os membros.

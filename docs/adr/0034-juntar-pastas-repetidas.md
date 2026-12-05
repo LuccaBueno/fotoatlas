@@ -1,7 +1,9 @@
 ﻿# 0034 — Pastas parecidas: achar é só leitura; juntar = mover os únicos pela reorganização + Limpar repetidos
 
-- Status: proposta
-- Data: 2026-12-05
+- Status: aceita
+- Data: 2026-12-05 (proposta e aceita no mesmo dia)
+
+Aceita pelo usuário em 2026-12-05 (resposta 6 da seção 7 do plano): juntar pastas em dois passos (reorganização + Limpar repetidos), no fim da fase, e a primeira etapa a sair se faltar tempo.
 
 ## Contexto
 
@@ -12,7 +14,7 @@ Backups antigos deixam pastas com grande parte do conteúdo igual (ex.: a pasta 
 1. **Operação única "juntar" (mover + Lixeira).** Um terceiro tipo de gravação, novos pontos de kill, e um Desfazer que teria de tirar arquivos da Lixeira — o app não faz isso com segurança hoje. Descartada.
 2. **Dois passos com o que já existe:** mover os únicos pela reorganização (ADR 0017: mesmo disco, diário, Desfazer pelo diário) e tirar os repetidos pelo Limpar repetidos (ADR 0027: reconferência na hora, só Lixeira, nunca a última cópia, CSV). Escolhida.
 
-## Decisão (proposta)
+## Decisão
 
 - **Achar:** pares de pastas do mesmo dispositivo com ≥ 60% do conteúdo em comum (configurável), por conteúdo; mostra iguais, só em A, só em B. Só leitura.
 - **Juntar:** o usuário escolhe a pasta que fica; prévia em árvore dos únicos que vão para ela (sufixo em nome igual com conteúdo diferente); move pela reorganização. Depois, abre o Limpar repetidos limitado às duas pastas, com a regra "fica a cópia da pasta escolhida" e nada marcado por padrão.

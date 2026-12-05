@@ -1,7 +1,9 @@
 ﻿# 0031 — Copiar o que falta para outro HD: espelho que nunca apaga, pelo assistente de backup e pela cópia conferida
 
-- Status: proposta
-- Data: 2026-12-05
+- Status: aceita
+- Data: 2026-12-05 (proposta e aceita no mesmo dia)
+
+Aceita pelo usuário em 2026-12-05 (todas as recomendações do plano aceitas; etapa 10.2).
 
 ## Contexto
 
@@ -13,7 +15,7 @@ Para ter a 2ª cópia (e a cópia fora de casa da regra 3-2-1, ADR 0030), o usu�
 2. **Ferramenta nova "Espelhar".** Duplicaria o assistente e o planejador. Descartada.
 3. **Predefinição do assistente.** Mesmo motor, mesmos testes de falha. Escolhida.
 
-## Decisão (proposta)
+## Decisão
 
 - Passo 1 do assistente ganha o cartão "Copiar um HD para outro HD (2ª cópia)": origem = um HD inteiro ou pastas dele; destino = outro HD.
 - "Manter as pastas da origem" já marcado e **a partir da raiz** do destino (sem a pasta sugerida "Backup de…"), podendo escolher uma pasta.
