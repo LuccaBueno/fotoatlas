@@ -38,6 +38,20 @@ Primeira etapa da Fase 10 ("Minhas fotos estão seguras?"). Traz tudo da `1.3.0-
 - **Roteiro da Fase 10 automático:** os passos a.1–a.6 de `docs\roteiro-teste-fase-10.md` (`app\integration_test\roteiro_fase10.dart`), com capturas de tela.
 - Core: saúde do backup (mesmo disco, partições, disco incerto e confirmado, celular, nuvem, fora de casa, faltando, só na nuvem, corrompido, esquecido, desconectado, pendências, filtro da Biblioteca com RAW+JPEG na pior faixa), migração v11 → v12 e 100 mil arquivos (670 ms).
 
+## [1.3.0-beta.11] — 2026-12-05 (pré-lançamento)
+
+Traz tudo da `1.3.0-beta.10` e as correções de uma revisão de código focada na segurança dos arquivos (cópia, Lixeira, migração do catálogo). Sem mudança no catálogo (continua na versão 11). Nenhuma delas aparece no uso normal: todas tratam de falhas (disco que sai, componente que cai, energia que acaba).
+
+### Corrigido
+- **Migração do catálogo atômica:** ao abrir um catálogo antigo, as mudanças (e a versão nova) agora vão todas juntas, numa transação: se algo falhar no meio ou o computador desligar, o catálogo continua inteiro na versão antiga e abre normalmente depois. Antes, uma migração interrompida podia deixar o catálogo sem abrir até restaurar a cópia `pre-migracao` à mão. Uma migração recusada também fecha o arquivo na hora, e duas tentativas no mesmo segundo não esbarram no nome da cópia `pre-migracao`.
+- **Limpar repetidos — recuperação:** depois de uma interrupção, um arquivo "a caminho da Lixeira" só é registrado como enviado se o Windows disser que ele não existe **e** o disco estiver acessível. Disco que saiu, acesso negado ou arquivo em uso deixam a limpeza pausada, sem mudar o catálogo (regras 9 e 10).
+- **Limpar repetidos — o componente não respondeu:** se o helper cair ou demorar demais no meio do envio para a Lixeira, o arquivo fica "a caminho" e o Continuar decide pelo disco. Antes, um arquivo que já estava na Lixeira podia aparecer como "ficou".
+- **Limpar repetidos — sem confirmação da Lixeira:** quando o arquivo sai da pasta mas o Windows não confirma que ele foi para a Lixeira, o FotoAtlas avisa e pede para conferir a Lixeira (antes dizia "o arquivo ficou onde estava").
+- **Limpar repetidos — Continuar sem o componente:** pausa com o motivo, sem mexer em nada (antes dava erro interno).
+- **Extração de zip do Takeout:** disco de destino sem espaço ou fora, e origem desconectada, **pausam** como numa cópia comum (antes cada arquivo virava "falhou"); um zip que sumiu no meio vira um motivo, não um erro interno.
+
+### Testes
+- Migração que falha no meio (nada muda; abre depois), Lixeira que não responde depois de enviar, Lixeira sem confirmação, recuperação com o disco fora, Continuar sem o componente e origem do zip desconectada.
 ## [1.3.0-beta.10] — 2026-11-29 (pré-lançamento)
 
 Traz tudo da `1.3.0-beta.9`, a correção de uma cópia que travava no uso real e os ajustes do teste da beta.9. Sem mudança no catálogo (continua na versão 11): uma cópia pausada pela beta.8 ou pela beta.9 continua de onde parou. Roteiro de teste: item j de `docs\roteiro-teste-fase-9.md`.

@@ -4,6 +4,7 @@ import 'package:drift_dev/api/migrations_native.dart';
 import 'package:fotoatlas_core/src/catalog/catalog.dart';
 import 'package:fotoatlas_core/src/catalog/catalog_database.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:test/test.dart';
 
 import '../generated_schema/schema.dart';
@@ -385,5 +386,49 @@ void main() {
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     final backups = Directory(p.join(home.path, 'backups')).listSync().map((f) => p.basename(f.path));
     expect(backups.where((n) => n.startsWith('pre-migracao-v11-')), hasLength(1));
+  });
+
+  test('migração que falha no meio não muda nada: o catálogo continua na versão antiga e abre depois', () async {
+    final home = await createTestTemp();
+    final path = p.join(home.path, 'catalog.db');
+    final schema = await verifier.schemaAt(7);
+    schema.rawDatabase
+      ..execute(
+        "INSERT INTO sources (id, name, kind, root_rel_path, connected, created_at, updated_at) "
+        "VALUES ('s1', 'HD', 'external_hd', '', 0, 1, 1)",
+      )
+      // Uma referência quebrada (item de uma operação que não existe): a
+      // conferência do fim da migração recusa, depois de várias etapas feitas.
+      ..execute('PRAGMA foreign_keys = OFF')
+      ..execute(
+        'INSERT INTO operation_items (id, operation_id, seq, src_source_id, src_rel_path, expected_size, '
+        "dst_source_id, dst_rel_path_planned, state, updated_at) VALUES (1, 'nao-existe', 1, 's1', 'a.jpg', 1, "
+        "'s1', 'a.jpg', 'pending', 1)",
+      )
+      ..execute('PRAGMA user_version = 7')
+      ..execute('VACUUM INTO ?', [path]);
+    schema.rawDatabase.close();
+
+    await expectLater(Catalog.open(path), throwsA(anything));
+    // Nada mudou: versão 7, sem as tabelas e colunas das versões 8 a 11.
+    final raw = sqlite3.open(path);
+    try {
+      expect(raw.select('PRAGMA user_version').single.values.single, 7);
+      expect(raw.select("SELECT name FROM sqlite_master WHERE name = 'visual_hashes'"), isEmpty);
+      expect(
+        raw.select("SELECT name FROM pragma_table_info('media_metadata') WHERE name = 'content_identifier'"),
+        isEmpty,
+      );
+      // Arrumado o problema, abre e migra normalmente.
+      raw.execute('DELETE FROM operation_items');
+    } finally {
+      raw.close();
+    }
+    final catalog = await Catalog.open(path);
+    addTearDown(catalog.close);
+    expect(
+      (await catalog.db.customSelect('PRAGMA user_version').getSingle()).data.values.single,
+      CatalogDatabase.currentSchemaVersion,
+    );
   });
 }

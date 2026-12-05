@@ -60,10 +60,18 @@ class Catalog {
       isolateSpawn: <T>(entry, message) => Isolate.spawn<T>(entry, message, onExit: exit.sendPort),
     );
     final db = CatalogDatabase(await isolate.connect(singleClientMode: false));
-    // Força a abertura (e a criação/migração) agora, para que erros apareçam
-    // aqui e não na primeira consulta da interface.
-    await db.customSelect('SELECT 1').get();
-    return Catalog._(db, isolate, dbPath, exited);
+    final catalog = Catalog._(db, isolate, dbPath, exited);
+    try {
+      // Força a abertura (e a criação/migração) agora, para que erros apareçam
+      // aqui e não na primeira consulta da interface.
+      await db.customSelect('SELECT 1').get();
+    } on Object {
+      // Migração recusada ou falha ao abrir: fecha o arquivo (a migração
+      // desfez tudo) para o catálogo não ficar preso até o app fechar.
+      await catalog.close();
+      rethrow;
+    }
+    return catalog;
   }
 
   /// Fora de [open] para o closure (enviado ao isolate) não levar junto a
@@ -90,7 +98,12 @@ class Catalog {
       if (version > 0 && version < supported) {
         final backups = Directory(p.join(p.dirname(dbPath), 'backups'))..createSync(recursive: true);
         final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(RegExp(r'[^0-9]'), '').substring(0, 14);
-        final target = p.join(backups.path, 'pre-migracao-v$version-$stamp.db');
+        // Duas tentativas no mesmo segundo (ex.: uma migração recusada e a
+        // seguinte) ganham sufixo: a cópia anterior fica.
+        var target = p.join(backups.path, 'pre-migracao-v$version-$stamp.db');
+        for (var n = 2; File(target).existsSync(); n++) {
+          target = p.join(backups.path, 'pre-migracao-v$version-$stamp-$n.db');
+        }
         // VACUUM INTO falha se o arquivo já existir: nunca sobrescreve.
         raw.execute('VACUUM INTO ?;', [target]);
       }

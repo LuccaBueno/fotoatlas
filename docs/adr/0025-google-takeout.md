@@ -22,3 +22,6 @@ Item (c) da Fase 9 (spec §15: "Importação do Google Takeout (sidecars `.json`
 - **Guardar `takeout` como `exif_original` para não refazer a tabela:** a tela mentiria sobre de onde veio a hora.
 - **Considerar "sem `.json`" só quando não há EXIF:** o usuário pediu "hora a confirmar" para todo arquivo sem `.json`; dá para confirmar em massa na Biblioteca.
 - **Limitação:** a pausa no meio de um arquivo grande do zip só acontece no fim daquele arquivo (a descompactação roda inteira num isolate); fechar o app no meio deixa um `.part` que a recuperação descarta e refaz.
+
+## Atualização (2026-12-05, revisão de segurança, 1.3.0-beta.11)
+- Extração: falha ao gravar o `.part` (`dest_write`) pausa por falta de espaço ou destino fora (`destProblem`); origem inacessível pausa como numa cópia comum; só o que é do próprio zip (entrada sumiu, CRC, zip ilegível com a origem acessível) falha. Abrir o zip também pode falhar e vira resultado. Pausar no meio de uma entrada grande ainda espera a entrada terminar (limitação registrada).

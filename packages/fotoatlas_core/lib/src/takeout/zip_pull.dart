@@ -34,7 +34,8 @@ class ZipPullDone extends ZipPullResult {
 class ZipPullFailed extends ZipPullResult {
   const ZipPullFailed(this.code, this.message);
 
-  /// `entry_missing`, `zip_crc` ou `read_error`.
+  /// `entry_missing`, `zip_crc`, `read_error` (o zip não pôde ser lido) ou
+  /// `dest_write` (não deu para gravar o `.part` no destino).
   final String code;
   final String message;
 }
@@ -46,7 +47,13 @@ Future<ZipPullResult> pullZipEntry(String zipPath, String entry, String partPath
     Isolate.run(() => pullZipEntrySync(zipPath, entry, partPath));
 
 ZipPullResult pullZipEntrySync(String zipPath, String entry, String partPath) {
-  final input = InputFileStream(zipPath);
+  // Abrir o zip também pode falhar (o disco saiu): vira resultado, não exceção.
+  final InputFileStream input;
+  try {
+    input = InputFileStream(zipPath);
+  } on Object catch (e) {
+    return ZipPullFailed('read_error', 'Não foi possível ler o zip: $e');
+  }
   try {
     final archive = ZipDecoder().decodeStream(input);
     final file = archive.findFile(entry);
@@ -69,7 +76,7 @@ ZipPullResult pullZipEntrySync(String zipPath, String entry, String partPath) {
     }
     return ZipPullDone(digest, sink.length);
   } on Win32Exception catch (e) {
-    return ZipPullFailed('read_error', 'Não foi possível gravar no destino: $e');
+    return ZipPullFailed('dest_write', 'Não foi possível gravar no destino: $e');
   } on Object catch (e) {
     return ZipPullFailed('read_error', 'Não foi possível ler o zip: $e');
   } finally {

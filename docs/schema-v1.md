@@ -656,3 +656,6 @@ ALTER TABLE sources ADD COLUMN place TEXT NOT NULL DEFAULT 'home'
 ```
 
 Todas as fontes antigas ficam "em casa". A coluna é só uma marcação ("Onde fica este dispositivo?"): nada no dispositivo muda e nada é consultado na internet. A saúde do backup (`HealthService`) conta cada conteúdo em **lugares** (disco físico confiável ou confirmado; o celular é um disco próprio; uma fonte marcada "nuvem" é um lugar à parte) e usa `place` para a cópia fora de casa. Um catálogo v12 não abre na 1.3.x (recusa sem modificar). O teste `v11 → v12` confere as fontes preservadas, o padrão `home`, o CHECK e o backup antes.
+## Migrações atômicas (2026-12-05, 1.3.0-beta.11)
+
+O drift não põe `onUpgrade` numa transação e grava `user_version` só depois. Desde a 1.3.0-beta.11, `CatalogDatabase` desliga as chaves estrangeiras, roda todos os passos, confere `PRAGMA foreign_key_check` e grava `PRAGMA user_version` **dentro de uma transação só**: ou o catálogo fica inteiro na versão nova, ou nada muda. Uma migração recusada fecha o arquivo (`Catalog.open`).

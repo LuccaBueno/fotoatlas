@@ -513,8 +513,19 @@ class DedupeService {
       await _pauseOp(opId, '"${source?.name ?? '?'}" está desconectado. Conecte e toque em Continuar.');
       return;
     }
+    if (_bin == null) {
+      // Continuar/Tentar de novo sem o helper: pausa antes de mexer em qualquer
+      // item (antes, o item ia para "a caminho da Lixeira" e dava erro).
+      await _pauseOp(opId, _noHelperMessage);
+      return;
+    }
     await journal.setStatus(opId, OpStatus.running, started: op.startedAt == null);
-    await _recoverOperation(op, root);
+    // Itens "a caminho da Lixeira" (o FotoAtlas fechou, ou o helper não
+    // respondeu): o disco decide; o que não dá para conferir agora pausa.
+    if (await _recoverOperation(op, root)) {
+      await _pauseOp(opId, _unconfirmedPauseMessage);
+      return;
+    }
     await _emitProgress(opId);
     while (true) {
       if (_stopping(opId)) return _afterStop(opId);
@@ -642,8 +653,25 @@ class DedupeService {
       }
       switch (outcome.refusal!) {
         case RecycleRefusal.unavailable:
-          await journal.transition(op.id, item.id, ItemState.publishing, ItemState.pending, message: outcome.message);
+          // O helper pode ter mandado para a Lixeira antes de cair ou de o prazo
+          // acabar: o item fica "a caminho da Lixeira" e, no Continuar, o disco
+          // decide (antes voltava para a fila, e um arquivo já na Lixeira
+          // aparecia como "ficou").
+          await journal.event(op.id, item.id, ItemState.publishing, ItemState.publishing, outcome.message);
           return 'A Lixeira do Windows não respondeu agora. Nada se perdeu: toque em Continuar.';
+        case RecycleRefusal.unconfirmed:
+          await journal.transition(
+            op.id,
+            item.id,
+            ItemState.publishing,
+            ItemState.failed,
+            set: OperationJournal.err(
+              'recycle_unconfirmed',
+              'O arquivo saiu da pasta, mas o Windows não confirmou que ele foi para a Lixeira. Confira a Lixeira '
+                  'do Windows. Ficou "${_label(keepRel)}".',
+            ),
+            also: () => _markMissing(item),
+          );
         case RecycleRefusal.noRecycleBin:
           await journal.transition(
             op.id,
@@ -683,6 +711,14 @@ class DedupeService {
 
   static const _noBinMessage = 'Neste dispositivo o Windows apagaria de vez (não há Lixeira): nada foi removido dele.';
 
+  static const _noHelperMessage =
+      'A Lixeira do Windows não está disponível agora (o componente de dispositivos não iniciou). Feche e abra o '
+      'FotoAtlas e toque em Continuar. Nada foi removido.';
+
+  static const _unconfirmedPauseMessage =
+      'Não deu para conferir no disco se um arquivo foi para a Lixeira (o disco saiu, ou o arquivo está em uso ou '
+      'sem permissão). Nada se perdeu: toque em Continuar.';
+
   /// O grupo inteiro fica como está, com o motivo.
   Future<String?> _skipGroup(OperationRow op, List<OperationItemRow> items, String code, String reason) async {
     for (final i in items) {
@@ -705,16 +741,19 @@ class DedupeService {
     ItemState.publishing,
     ItemState.published,
     message: message,
-    also: () async {
-      final instance = item.srcInstanceId;
-      if (instance == null) return;
-      await db.customUpdate(
-        "UPDATE file_instances SET availability = 'missing', missing_confirmed_at = ? WHERE id = ?",
-        variables: [Variable.withInt(nowMs()), Variable.withInt(instance)],
-        updates: {db.fileInstances},
-      );
-    },
+    also: () => _markMissing(item),
   );
+
+  /// O arquivo não está mais na pasta (catálogo).
+  Future<void> _markMissing(OperationItemRow item) async {
+    final instance = item.srcInstanceId;
+    if (instance == null) return;
+    await db.customUpdate(
+      "UPDATE file_instances SET availability = 'missing', missing_confirmed_at = ? WHERE id = ?",
+      variables: [Variable.withInt(nowMs()), Variable.withInt(instance)],
+      updates: {db.fileInstances},
+    );
+  }
 
   // --- Recuperação -----------------------------------------------------------------
 
@@ -746,13 +785,35 @@ class DedupeService {
   }
 
   /// `publishing` = a intenção foi gravada; o disco diz se aconteceu. Ainda lá
-  /// e igual → volta para a fila (será conferido de novo do zero); não está
-  /// mais lá → foi para a Lixeira; lá mas diferente → fica, com o motivo.
-  Future<void> _recoverOperation(OperationRow op, String root, [RecoveryReport? report]) async {
+  /// e igual → volta para a fila (será conferido de novo do zero); o Windows
+  /// diz que não existe, com o disco acessível → foi para a Lixeira; lá mas
+  /// diferente → fica, com o motivo. Qualquer outra resposta (disco que saiu,
+  /// acesso negado, arquivo em uso) **não** é "foi para a Lixeira" (regras 9 e
+  /// 10): o item continua a caminho e a função devolve `true` (pausar).
+  Future<bool> _recoverOperation(OperationRow op, String root, [RecoveryReport? report]) async {
+    var unresolved = false;
     for (final item in await journal.itemsIn(op.id, {ItemState.publishing})) {
       report?.examined++;
-      final info = _attributes(joinNative(root, item.srcRelPath));
-      if (info == null) {
+      final (info, code) = _probe(joinNative(root, item.srcRelPath));
+      if (info == null && code == null) {
+        // No lugar do arquivo agora há uma pasta: não dá para saber.
+        await journal.transition(
+          op.id,
+          item.id,
+          ItemState.publishing,
+          ItemState.failed,
+          set: OperationJournal.err(
+            'recycle_unconfirmed',
+            'No lugar do arquivo agora há uma pasta: não dá para saber se ele foi para a Lixeira. Confira a Lixeira '
+                'do Windows.',
+          ),
+        );
+        report?.needsAttention++;
+      } else if (info == null &&
+          !((code == _errorFileNotFound || code == _errorPathNotFound) && directoryAccessible(root))) {
+        unresolved = true;
+        report?.skippedDestUnavailable++;
+      } else if (info == null) {
         await _commitRecycled(
           op,
           item,
@@ -780,6 +841,21 @@ class DedupeService {
         );
         report?.needsAttention++;
       }
+    }
+    return unresolved;
+  }
+
+  static const _errorFileNotFound = 2;
+  static const _errorPathNotFound = 3;
+
+  /// O que o disco diz de [path]: o arquivo, ou `(null, código Win32)` se não
+  /// deu para ler, ou `(null, null)` se no lugar há uma pasta.
+  static (SourceFileInfo?, int?) _probe(String path) {
+    try {
+      final info = attributesOf(path);
+      return (info.attributes & fileAttributeDirectory != 0 ? null : info, null);
+    } on Win32Exception catch (e) {
+      return (null, e.code);
     }
   }
 
