@@ -271,7 +271,10 @@ class DedupeService {
 
   /// O que vai para a Lixeira com as [choices] (um grupo = só a cópia
   /// escolhida fica). Só lê o catálogo.
-  Future<DedupePreview> preview(String sourceId, List<DedupeChoice> choices) async {
+  ///
+  /// [onlyIn] (pasta, com `/`): só as cópias diretamente nela saem (juntar pastas,
+  /// Fase 10.6); a cópia que fica precisa estar fora dela.
+  Future<DedupePreview> preview(String sourceId, List<DedupeChoice> choices, {String? onlyIn}) async {
     final source = await sources.byId(sourceId);
     if (source == null) {
       return DedupePreview(
@@ -294,9 +297,14 @@ class DedupeService {
         skipped.add('Um grupo mudou desde que a tela foi aberta (uma cópia sumiu ou ainda está sendo conferida).');
         continue;
       }
+      if (onlyIn != null && _inFolder(keep.relPath, onlyIn)) {
+        skipped.add('A cópia que fica ("${keep.relPath}") está dentro da pasta que sai.');
+        continue;
+      }
       included++;
       for (final c in g.copies) {
         if (c.instanceId == keepId) continue;
+        if (onlyIn != null && !_inFolder(c.relPath, onlyIn)) continue;
         removals.add(
           DedupeRemoval(
             contentId: contentId,
@@ -707,6 +715,12 @@ class DedupeService {
       }
     }
     return null;
+  }
+
+  /// O arquivo está diretamente em [folder] (não numa subpasta).
+  static bool _inFolder(String relPath, String folder) {
+    final i = relPath.lastIndexOf('/');
+    return (i < 0 ? '' : relPath.substring(0, i)).toLowerCase() == folder.toLowerCase();
   }
 
   static const _noBinMessage = 'Neste dispositivo o Windows apagaria de vez (não há Lixeira): nada foi removido dele.';

@@ -11,6 +11,7 @@ import '../../widgets/backup_state.dart';
 import '../../widgets/connection_badge.dart';
 import '../health/health_ui.dart' show PlaceSelector;
 import '../releasable/releasable_ui.dart';
+import '../merge/merge_ui.dart';
 import '../integrity/integrity_ui.dart';
 import '../reorg/reorg_wizard.dart';
 import 'scan_dialog.dart';
@@ -250,6 +251,7 @@ class _Actions extends ConsumerWidget {
             'releasable' => showReleasable(context, source),
             'whatif' => showWhatIf(context, source),
             'inbox' => _toggleInbox(context, ref),
+            'merge' => showFolderMerge(context, source),
             _ => null,
           },
           itemBuilder: (_) => [
@@ -261,6 +263,12 @@ class _Actions extends ConsumerWidget {
                 value: 'releasable',
                 child: const Text('O que já posso apagar daqui? (só uma lista)'),
               ),
+              if (!source.isPhone && ref.read(mergeBackendProvider) != null)
+                PopupMenuItem(
+                  key: ValueKey('merge-open-${source.id}'),
+                  value: 'merge',
+                  child: const Text('Pastas parecidas e juntar…'),
+                ),
               if (!source.isPhone)
                 CheckedPopupMenuItem(
                   key: ValueKey('inbox-toggle-${source.id}'),

@@ -113,6 +113,18 @@ void main() {
     expect(() => generateSimilarDemo(a), throwsStateError);
   });
 
+  test('pastas parecidas: duas pastas quase iguais, determinísticas', () {
+    final a = p.join(temp.path, 'juntar_a');
+    final b = p.join(temp.path, 'juntar_b');
+    generateMergeDemo(a);
+    generateMergeDemo(b);
+    List<int> read(String root, String rel) => File(p.join(root, rel)).readAsBytesSync();
+    expect(read(a, 'WhatsApp antigo/IMG-WA0003.JPG'), read(a, 'Fotos/viagem.JPG'));
+    expect(read(a, 'WhatsApp antigo/IMG_0001.JPG'), read(a, 'Fotos/IMG_0001.JPG'));
+    expect(read(a, 'WhatsApp antigo/IMG_0009.JPG'), isNot(read(a, 'Fotos/IMG_0009.JPG')));
+    expect(read(a, 'WhatsApp antigo/IMG_0010.JPG'), read(b, 'WhatsApp antigo/IMG_0010.JPG'));
+    expect(() => generateMergeDemo(a), throwsStateError);
+  });
   test('saúde do backup: as mesmas fotos no PC, no HD e na nuvem, determinísticas', () {
     final a = p.join(temp.path, 'saude_a');
     final b = p.join(temp.path, 'saude_b');

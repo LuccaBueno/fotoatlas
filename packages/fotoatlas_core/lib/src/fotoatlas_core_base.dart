@@ -9,6 +9,7 @@ import 'health/health_service.dart';
 import 'releasable/releasable_service.dart';
 import 'reminders/reminder_service.dart';
 import 'inbox/inbox_service.dart';
+import 'merge/folder_merge_service.dart';
 import 'dedupe/dedupe_service.dart';
 import 'devices/devices.dart';
 import 'hash/hash_service.dart';
@@ -46,6 +47,7 @@ class FotoAtlasCore {
     required this.releasable,
     required this.reminders,
     required this.inbox,
+    required this.merge,
     required this.compare,
     required this.backups,
     required this.metadata,
@@ -87,6 +89,9 @@ class FotoAtlasCore {
 
   /// Pastas de entrada (ADR 0033): avisa fotos novas sem backup; nada é copiado sozinho.
   final InboxService inbox;
+
+  /// Pastas parecidas e juntar em dois passos (ADR 0034).
+  final FolderMergeService merge;
 
   /// Comparação A × B com escopo livre e escopos salvos.
   final CompareService compare;
@@ -318,6 +323,7 @@ class FotoAtlasCore {
         releasable: ReleasableService(catalog.db, sources),
         reminders: ReminderService(catalog.db, sources),
         inbox: InboxService(catalog.db, sources, scans),
+        merge: FolderMergeService(catalog.db, sources, scans, reorg, dedupe),
         compare: CompareService(catalog.db, sources),
         backups: CatalogBackupService(catalog.db, resolvedPaths.catalogPath),
         metadata: metadata,

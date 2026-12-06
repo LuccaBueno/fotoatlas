@@ -266,3 +266,47 @@ final inboxNewsProvider = FutureProvider<List<InboxNews>>((ref) async {
   final backend = ref.watch(healthBackendProvider);
   return backend == null ? const [] : backend.inboxNews();
 });
+
+/// Pastas parecidas e juntar (Fase 10.6). Sobrescrito em `main.dart`; sem
+/// ele (testes antigos), a opção não aparece.
+final mergeBackendProvider = Provider<MergeBackend?>((ref) => null);
+
+/// O que "juntar pastas" precisa do core: dois passos separados (ADR 0034).
+abstract interface class MergeBackend {
+  Future<List<FolderPair>> pairs(String sourceId);
+  Future<MergePlan> plan(String sourceId, {required String from, required String into});
+  Future<MergeMoveStart> startMove(MergePlan plan);
+  Future<DedupePreview> cleanupPreview(
+    String sourceId, {
+    required String from,
+    required String into,
+    required Set<int> instanceIds,
+  });
+  Future<String> startCleanup(DedupePreview preview);
+}
+
+class CoreMergeBackend implements MergeBackend {
+  CoreMergeBackend(this.core);
+  final FotoAtlasCore core;
+
+  @override
+  Future<List<FolderPair>> pairs(String sourceId) => core.merge.pairs(sourceId);
+
+  @override
+  Future<MergePlan> plan(String sourceId, {required String from, required String into}) =>
+      core.merge.plan(sourceId, from: from, into: into);
+
+  @override
+  Future<MergeMoveStart> startMove(MergePlan plan) => core.merge.startMove(plan);
+
+  @override
+  Future<DedupePreview> cleanupPreview(
+    String sourceId, {
+    required String from,
+    required String into,
+    required Set<int> instanceIds,
+  }) => core.merge.cleanupPreview(sourceId, from: from, into: into, instanceIds: instanceIds);
+
+  @override
+  Future<String> startCleanup(DedupePreview preview) => core.dedupe.start(preview);
+}

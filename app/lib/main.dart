@@ -214,6 +214,7 @@ class FotoAtlasAppState extends State<FotoAtlasApp> {
             similarBackendProvider.overrideWithValue(CoreSimilarBackend(core)),
             dedupeBackendProvider.overrideWithValue(CoreDedupeBackend(core)),
             healthBackendProvider.overrideWithValue(CoreHealthBackend(core)),
+            mergeBackendProvider.overrideWithValue(CoreMergeBackend(core)),
             backupStoreProvider.overrideWithValue(CatalogBackupStore(SettingsStore(core.catalog.db))),
             takeoutBackendProvider.overrideWithValue(CoreTakeoutBackend(core)),
             updateInstallerLauncherProvider.overrideWithValue(installUpdateAndExit),

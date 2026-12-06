@@ -13,6 +13,7 @@ export 'src/health/health_service.dart';
 export 'src/releasable/releasable_service.dart';
 export 'src/reminders/reminder_service.dart';
 export 'src/inbox/inbox_service.dart';
+export 'src/merge/folder_merge_service.dart';
 export 'src/dedupe/dedupe_models.dart';
 export 'src/dedupe/dedupe_service.dart' show DedupeService;
 export 'src/devices/devices.dart';

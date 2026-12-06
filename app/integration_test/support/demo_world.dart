@@ -51,6 +51,9 @@ class DemoWorld {
   /// Já tem uma foto que só está nele: `Só no HD 2\IMG_9001.JPG`.
   static const hd2 = 'HD 2';
 
+  /// Duas pastas quase iguais (Fase 10.6), cadastradas como uma pasta só.
+  static const parecidas2 = 'Pastas parecidas';
+
   String path(String rel) => p.join(vol.path, rel);
 
   /// Gera as pastas pedidas em [folders], cadastra cada uma, escaneia, confere
@@ -81,6 +84,8 @@ class DemoWorld {
           generatePhoneDemo(p.join(vol.path, 'celular'));
         case saude:
           generateHealthDemo(out);
+        case parecidas2:
+          generateMergeDemo(out);
         case hd2:
           File(p.join(vol2.path, 'Só no HD 2', 'IMG_9001.JPG'))
             ..parent.createSync(recursive: true)
@@ -99,6 +104,8 @@ class DemoWorld {
       autoHash: true,
       autoMetadata: true,
       autoSimilar: true,
+      // Lixeira de teste: uma pasta fotoatlas_test* no temp (nunca a Lixeira do Windows).
+      recycleBin: FolderRecycleBin(p.join(temp.path, 'fotoatlas_test_lixeira')),
     );
     final world = DemoWorld._(temp, vol, system, core, {});
     addTearDown(world.close);

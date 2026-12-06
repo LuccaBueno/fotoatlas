@@ -85,6 +85,15 @@ Comandos:
   dedupe start FONTE (…) --yes   Manda as outras cópias para a Lixeira do Windows, conferindo
                                  de novo cada grupo (Ctrl+C pausa)
   dedupe resume|retry|export OP  Continua, tenta de novo os grupos pulados ou exporta (CSV)
+  merge pairs FONTE              Pastas parecidas no dispositivo (só lê)
+  merge plan FONTE --from A --into B
+                                 Prévia de juntar A em B: únicos (vão para B) e repetidos (só lê)
+  merge move FONTE --from A --into B --yes
+                                 Passo 1: move só os únicos para B (reconfere o conteúdo; desfazível
+                                 por "reorg undo")
+  merge clean FONTE --from A --into B --yes
+                                 Passo 2 (separado): manda para a Lixeira os repetidos de A (fica a
+                                 cópia de B), conferindo de novo cada um; nunca a última cópia
   recover                        Roda a recuperação de cópias, reorganizações e limpezas interrompidas
 FONTE pode ser o nome, o id ou o começo do id.
 ESCOPO/LADO: "FONTE[:pasta/sub]" separados por "+" (ex.: "HD:Fotos/2020+Celular"),
@@ -308,6 +317,61 @@ Future<int> _run(FotoAtlasCore core, List<String> args) async {
       stdout.writeln(r.allProtected ? 'HEALTH ok' : 'HEALTH atenção');
       return 0;
 
+    case ['merge', 'pairs', final source]:
+      final id = await _findSource(core, source);
+      final pairs = await core.merge.pairs(id);
+      if (pairs.isEmpty) stdout.writeln('Nenhum par de pastas parecidas.');
+      for (final p in pairs) {
+        stdout.writeln(
+          'PAIR "${p.a}" "${p.b}" iguais=${p.common} so_a=${p.onlyA} so_b=${p.onlyB} '
+          'parecido=${(p.share * 100).round()}%',
+        );
+      }
+      return 0;
+
+    case ['merge', final step, final source, ...final rest] when const {'plan', 'move', 'clean'}.contains(step):
+      final id = await _findSource(core, source);
+      final from = _option(rest, '--from'), into = _option(rest, '--into');
+      if (from == null || into == null) throw SourceException('Use --from PASTA --into PASTA.');
+      final plan = await core.merge.plan(id, from: from, into: into);
+      stdout.writeln(
+        'MERGE_PLAN unicos=${plan.unique.length} bytes=${plan.uniqueBytes} repetidos=${plan.repeated.length} '
+        'bytes=${plan.repeatedBytes} renomeados=${plan.renamedForConflict} conferindo=${plan.notReady}'
+        '${plan.blocker == null ? '' : ' — ${plan.blocker}'}',
+      );
+      for (final m in plan.unique) {
+        stdout.writeln('UNIQUE ${m.srcRelPath} -> ${m.dstRelPath}');
+      }
+      for (final r in plan.repeated) {
+        stdout.writeln('REPEATED ${r.relPath} (fica ${r.keepRelPath})');
+      }
+      if (step == 'plan') return 0;
+      if (!rest.contains('--yes')) {
+        stdout.writeln('Nada foi mudado. Repita com --yes para confirmar.');
+        return 0;
+      }
+      if (step == 'move') {
+        if (!plan.canMove) {
+          stdout.writeln('Nada para mover${plan.blocker == null ? '' : ': ${plan.blocker}'}.');
+          return plan.blocker == null ? 0 : 1;
+        }
+        final start = await core.merge.startMove(plan);
+        for (final s in start.changed) {
+          stdout.writeln('CHANGED $s');
+        }
+        return start.operationId == null ? 0 : _followReorg(core, start.operationId!);
+      }
+      final preview = await core.merge.cleanupPreview(
+        id,
+        from: from,
+        into: into,
+        instanceIds: {for (final r in plan.repeated) r.instanceId},
+      );
+      if (!preview.canStart) {
+        stdout.writeln('Nada para a Lixeira${preview.blocker == null ? '' : ': ${preview.blocker}'}.');
+        return preview.blocker == null ? 0 : 1;
+      }
+      return _followDedupe(core, await core.dedupe.start(preview));
     case ['coverage']:
       final r = await core.coverage.report();
       final names = {for (final s in await core.sources.list()) s.id: s.name};

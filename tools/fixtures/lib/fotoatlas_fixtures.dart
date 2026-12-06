@@ -771,3 +771,48 @@ void generateHealthDemo(String outDir) {
     if (n <= 5002) write('OneDrive/IMG_$n.JPG', bytes, at);
   }
 }
+
+/// Demonstração de "Pastas parecidas" (Fase 10): duas pastas quase iguais,
+/// como um backup antigo do WhatsApp e uma pasta organizada.
+///
+///     Fotos/IMG_0001.JPG, IMG_0002.JPG, viagem.JPG, IMG_0009.JPG
+///     WhatsApp antigo/IMG_0001.JPG, IMG_0002.JPG     → iguais às de Fotos
+///     WhatsApp antigo/IMG-WA0003.JPG                 → igual a Fotos/viagem.JPG (outro nome)
+///     WhatsApp antigo/IMG_0009.JPG                   → outra foto, mesmo nome de uma de Fotos (única)
+///     WhatsApp antigo/IMG_0010.JPG                   → única
+///     WhatsApp antigo/leia.txt                       → não é foto (fica)
+///
+/// Nada vem de fotos reais.
+void generateMergeDemo(String outDir) {
+  assertAllowedOutput(outDir);
+  final dir = Directory(outDir);
+  if (dir.existsSync() && dir.listSync().isNotEmpty) {
+    throw StateError('A pasta de saída precisa estar vazia: $outDir');
+  }
+  Uint8List photo(int n) {
+    final at = DateTime(2023, 3, n, 12);
+    return jpegWithExif(
+      ExifSpec(dateTimeOriginal: at, make: 'Samsung', model: 'Galaxy A52', color: n, uniqueId: 'juntar-$n'),
+    );
+  }
+
+  void write(String rel, List<int> bytes) {
+    final f = File(p.join(outDir, rel));
+    f.parent.createSync(recursive: true);
+    f
+      ..writeAsBytesSync(bytes)
+      ..setLastModifiedSync(DateTime(2023, 3, 20));
+  }
+
+  final one = photo(1), two = photo(2), three = photo(3);
+  write('Fotos/IMG_0001.JPG', one);
+  write('Fotos/IMG_0002.JPG', two);
+  write('Fotos/viagem.JPG', three);
+  write('Fotos/IMG_0009.JPG', photo(9));
+  write('WhatsApp antigo/IMG_0001.JPG', one);
+  write('WhatsApp antigo/IMG_0002.JPG', two);
+  write('WhatsApp antigo/IMG-WA0003.JPG', three);
+  write('WhatsApp antigo/IMG_0009.JPG', photo(19));
+  write('WhatsApp antigo/IMG_0010.JPG', photo(10));
+  write('WhatsApp antigo/leia.txt', utf8.encode('backup antigo'));
+}
