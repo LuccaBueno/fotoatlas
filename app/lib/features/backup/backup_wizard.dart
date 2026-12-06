@@ -20,11 +20,12 @@ import 'backup_store.dart';
 /// sessão salva).
 ///
 /// [mirror]: abre em "Copiar um HD para outro HD (2ª cópia)" (Fase 10.2), se
-/// não houver backup pela metade.
-Future<void> showBackupWizard(BuildContext context, {bool mirror = false}) => showDialog<void>(
+/// não houver backup pela metade. [originId]: a origem já marcada (ex.: o aviso
+/// de fotos novas numa pasta de entrada, Fase 10.5).
+Future<void> showBackupWizard(BuildContext context, {bool mirror = false, String? originId}) => showDialog<void>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => BackupWizard(mirror: mirror),
+  builder: (_) => BackupWizard(mirror: mirror, originId: originId),
 );
 
 /// Escolhe uma pasta do computador para ser origem (trocado nos testes).
@@ -119,7 +120,10 @@ class _Choice {
 /// pergunta onde guardar e copia com a cópia segura (uma cópia por origem, na
 /// fila). Pode pausar e continuar a qualquer momento; nada é apagado.
 class BackupWizard extends ConsumerStatefulWidget {
-  const BackupWizard({super.key, this.mirror = false});
+  const BackupWizard({super.key, this.mirror = false, this.originId});
+
+  /// Origem já marcada (sem sessão salva).
+  final String? originId;
 
   /// Começa em "Copiar um HD para outro HD" (sem sessão salva).
   final bool mirror;
@@ -185,6 +189,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
     if (!mounted) return;
     setState(() {
       _loaded = true;
+      if (s == null && widget.originId != null) _originChoices.add(widget.originId!);
       if (s != null) {
         _originIds = s.originIds;
         _originChoices

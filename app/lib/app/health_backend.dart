@@ -28,6 +28,12 @@ abstract interface class HealthBackend {
   Future<void> setRemindersEnabled(bool enabled);
   Future<void> setReminderDevice(String sourceId, bool enabled);
   Future<void> setReminderDays(String sourceId, int? days);
+
+  /// Pastas de entrada (Fase 10.5, ADR 0033).
+  Future<List<String>> inboxes();
+  Future<void> setInbox(String sourceId, bool on);
+  Future<void> dismissInbox(String sourceId);
+  Future<List<InboxNews>> inboxNews();
 }
 
 class CoreHealthBackend implements HealthBackend {
@@ -74,4 +80,16 @@ class CoreHealthBackend implements HealthBackend {
 
   @override
   Future<void> setReminderDays(String sourceId, int? days) => core.reminders.setDays(sourceId, days);
+
+  @override
+  Future<List<String>> inboxes() => core.inbox.inboxes();
+
+  @override
+  Future<void> setInbox(String sourceId, bool on) => core.inbox.setInbox(sourceId, on);
+
+  @override
+  Future<void> dismissInbox(String sourceId) => core.inbox.dismiss(sourceId);
+
+  @override
+  Future<List<InboxNews>> inboxNews() => core.inbox.news();
 }

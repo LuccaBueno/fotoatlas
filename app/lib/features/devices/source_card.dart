@@ -182,6 +182,8 @@ class _Actions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final backend = ref.read(backendProvider);
     final messenger = ScaffoldMessenger.of(context);
+    // Mantém a lista das pastas de entrada carregada para o menu (Fase 10.5).
+    ref.watch(inboxesProvider);
     Future<void> guard(Future<void> Function() action) async {
       try {
         await action();
@@ -247,6 +249,7 @@ class _Actions extends ConsumerWidget {
             'takeout' => takeoutExtractFlow(context, ref, source),
             'releasable' => showReleasable(context, source),
             'whatif' => showWhatIf(context, source),
+            'inbox' => _toggleInbox(context, ref),
             _ => null,
           },
           itemBuilder: (_) => [
@@ -258,6 +261,13 @@ class _Actions extends ConsumerWidget {
                 value: 'releasable',
                 child: const Text('O que já posso apagar daqui? (só uma lista)'),
               ),
+              if (!source.isPhone)
+                CheckedPopupMenuItem(
+                  key: ValueKey('inbox-toggle-${source.id}'),
+                  value: 'inbox',
+                  checked: ref.read(inboxesProvider).value?.contains(source.id) ?? false,
+                  child: const Text('Avisar quando chegarem fotos novas (pasta de entrada)'),
+                ),
               PopupMenuItem(
                 key: ValueKey('whatif-open-${source.id}'),
                 value: 'whatif',
@@ -296,6 +306,30 @@ class _Actions extends ConsumerWidget {
   Future<void> _setPrimary(WidgetRef ref, String? sourceId) async {
     await ref.read(backendProvider).setPrimarySource(sourceId);
     ref.invalidate(primarySourceProvider);
+  }
+
+  /// Pasta de entrada (Fase 10.5): liga/desliga o aviso de fotos novas.
+  Future<void> _toggleInbox(BuildContext context, WidgetRef ref) async {
+    final backend = ref.read(healthBackendProvider);
+    if (backend == null) return;
+    final on = !(ref.read(inboxesProvider).value?.contains(source.id) ?? false);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await backend.setInbox(source.id, on);
+      ref.read(remindersRevisionProvider.notifier).bump();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            on
+                ? 'Com o FotoAtlas aberto, "${source.name}" é relido a cada 30 minutos e quando mudar. Fotos novas '
+                      'sem backup aparecem no Início. Nada é copiado sozinho.'
+                : 'Sem avisos de fotos novas em "${source.name}".',
+          ),
+        ),
+      );
+    } on SourceException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Future<void> _rename(BuildContext context, WidgetRef ref) async {

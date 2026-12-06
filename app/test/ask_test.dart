@@ -18,6 +18,7 @@ void main() {
     for (final (q, id) in [
       ('como faço backup do celular?', 'backup'),
       ('minhas fotos estão seguras?', 'saude'),
+      ('quero ser avisado de fotos novas em Downloads', 'pasta-entrada'),
       ('como o FotoAtlas me lembra de fazer backup?', 'lembretes'),
       ('o que já posso apagar do celular?', 'o-que-apagar'),
       ('e se eu apagar esta pasta?', 'e-se-apagar'),

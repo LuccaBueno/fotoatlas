@@ -371,7 +371,8 @@ Plano completo: `docs\fase-10-plano.md` (análise das 6 ideias do usuário, 3 id
 - [x] 10.4 Lembretes de backup + rodízio do HD guardado fora de casa → `1.4.0-beta.4` (ADR 0033)
   - 2026-12-06: implementado — core `ReminderService` (relógio injetável; não lido, backup atrasado com os que ficaram de fora, rodízio do HD fora de casa com quantas fotos não estão nele; um por dispositivo; adiar 7 dias, prazo por dispositivo, desligar). App: avisos no Início com Fazer backup / Atualizar / Conferir / Lembrar em 7 dias, Configurações › Lembretes, resposta no Pergunte. Testes do core (29/30/31 dias, nunca lido, com erros, cancelado, rodízio, adiar, desligar) e roteiro d automático (`roteiro_fase10d.dart`, datas simuladas).
   - CI 3× verde no commit c3ea533 (run 47676937565, tentativas 1–3). Pré-lançamento `v1.4.0-beta.4` publicado (2026-12-06, tag no commit c3ea533); SHA-256 das notas, do `.sha256` e do download novo iguais (60fce077…448e); `releases/latest` continua `v1.2.2`.
-- [ ] 10.5 Pastas de entrada (avisar fotos novas sem backup; nada copiado sozinho) → `1.4.0-beta.5` (ADR 0033)
+- [~] 10.5 Pastas de entrada (avisar fotos novas sem backup; nada copiado sozinho) → `1.4.0-beta.5` (ADR 0033)
+  - 2026-12-06: implementado — core `InboxService` (marco por pasta com `first_seen_scan_id`; novas, sem backup fora do disco da pasta, ainda conferindo; dispensar; celular recusado; releitura ao abrir, a cada 30 min e pelo aviso do Windows com 1 min de espera; só lê, com teste de arquitetura). App: opção no cartão da pasta, aviso no Início com Ver / Fazer backup (assistente com a origem marcada) / Dispensar, resposta no Pergunte. Testes do core (inclusive o aviso do Windows, 5× seguidas) e roteiro e automático (`roteiro_fase10e.dart`).
 - [ ] 10.6 Pastas parecidas e juntar (reorganização + Limpar repetidos) → `1.4.0-beta.6` (ADR 0034)
 - [ ] 10.7 Teste do usuário com `docs\roteiro-teste-fase-10.md` e release `1.4.0` estável
 

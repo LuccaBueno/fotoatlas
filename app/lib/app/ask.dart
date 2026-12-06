@@ -318,6 +318,25 @@ const askAnswers = [
     AskAction.settings,
   ),
   AskAnswer(
+    'pasta-entrada',
+    'Como ser avisado quando chegarem fotos novas em Downloads (ou outra pasta)?',
+    'Em Dispositivos, no cartão da pasta (cadastre-a antes, se precisar), abra "Mais opções" › "Avisar quando chegarem '
+        'fotos novas (pasta de entrada)". Com o FotoAtlas aberto, ele relê a pasta ao abrir, a cada 30 minutos e quando '
+        'o Windows avisar que ela mudou, e mostra no Início quantas fotos novas chegaram e quantas estão sem backup, com '
+        '"Fazer backup" e "Dispensar". Nada é copiado sozinho, e arquivos ainda baixando são ignorados. Celular não pode '
+        'ser pasta de entrada: para ele valem os lembretes.',
+    [
+      'pasta de entrada',
+      'fotos novas',
+      'avisar fotos',
+      'downloads',
+      'vigiar pasta',
+      'monitorar pasta',
+      'whatsapp do pc',
+    ],
+    AskAction.devices,
+  ),
+  AskAnswer(
     'saude',
     'Minhas fotos estão seguras? Em quantos lugares elas estão?',
     'Abra "Saúde do backup" no menu lateral (ou o cartão no Início). Ele mostra quantas fotos e vídeos estão só em 1 '

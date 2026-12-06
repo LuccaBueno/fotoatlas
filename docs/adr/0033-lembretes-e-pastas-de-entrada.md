@@ -39,3 +39,9 @@ Configurações em `settings`; sem migração.
 - `ReminderService` (core; `now` injetável). Prioridade por dispositivo: HD fora de casa → rodízio (última cópia recebida ou leitura, o mais recente; "N fotos não estão nele" = conteúdos conferidos em outros dispositivos ausentes dele); origem com backup → último backup (cópia concluída, com ou sem erros, com itens dela; cancelada não conta; mostra quantos ficaram de fora); celular sem backup → última leitura completa. Dispositivo nunca lido nem copiado não ganha lembrete (a Saúde do backup já mostra "nunca escaneado").
 - Dias = horas desde a data ÷ 24 (UTC): sem efeito de fuso ou horário de verão.
 - Preferências em `settings` (`reminders.enabled`, `reminders.days`, `reminders.off`, `reminders.snooze`). Configurações › Lembretes e, no Início, ⚙ leva até lá.
+
+## Atualização (2026-12-06, implementação da 10.5)
+- `InboxService` (core; teste de arquitetura: só lê e nunca copia). "Novas" = arquivos com `first_seen_scan_id` depois do marco da pasta (o último escaneamento quando ela vira de entrada ou no "Dispensar"); sem migração. "Sem backup" = conferido e sem cópia conferida em outro disco físico (ou outra fonte sem disco conhecido); os ainda não conferidos aparecem como "ainda conferindo".
+- Releitura: 5 s depois de abrir (dá tempo de os dispositivos serem reconhecidos), a cada 30 min e pelo `Directory.watch` no caminho de acesso da pasta (o mesmo do escaneamento, nunca a letra mostrada), com 1 min juntando avisos; sem aviso do Windows, vale a periódica. Uma releitura nunca começa com outro escaneamento da pasta em andamento.
+- `FotoAtlasCore.open(watchInboxes: true)` só no app; `close` para a vigia antes de tudo.
+- O "Fazer backup" do aviso abre o assistente com a origem marcada (`showBackupWizard(originId:)`).

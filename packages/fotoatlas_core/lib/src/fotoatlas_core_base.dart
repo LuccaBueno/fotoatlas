@@ -8,6 +8,7 @@ import 'coverage/coverage_service.dart';
 import 'health/health_service.dart';
 import 'releasable/releasable_service.dart';
 import 'reminders/reminder_service.dart';
+import 'inbox/inbox_service.dart';
 import 'dedupe/dedupe_service.dart';
 import 'devices/devices.dart';
 import 'hash/hash_service.dart';
@@ -44,6 +45,7 @@ class FotoAtlasCore {
     required this.health,
     required this.releasable,
     required this.reminders,
+    required this.inbox,
     required this.compare,
     required this.backups,
     required this.metadata,
@@ -82,6 +84,9 @@ class FotoAtlasCore {
 
   /// Lembretes de backup e rodízio do HD fora de casa (ADR 0033; só consulta).
   final ReminderService reminders;
+
+  /// Pastas de entrada (ADR 0033): avisa fotos novas sem backup; nada é copiado sozinho.
+  final InboxService inbox;
 
   /// Comparação A × B com escopo livre e escopos salvos.
   final CompareService compare;
@@ -181,6 +186,7 @@ class FotoAtlasCore {
     bool verifyInIsolate = true,
     bool scheduleIntegrity = false,
     bool autoSimilar = false,
+    bool watchInboxes = false,
     RecycleBin? recycleBin,
   }) async {
     final resolvedPaths = paths ?? CorePaths.fromEnvironment();
@@ -311,6 +317,7 @@ class FotoAtlasCore {
         health: HealthService(catalog.db, sources),
         releasable: ReleasableService(catalog.db, sources),
         reminders: ReminderService(catalog.db, sources),
+        inbox: InboxService(catalog.db, sources, scans),
         compare: CompareService(catalog.db, sources),
         backups: CatalogBackupService(catalog.db, resolvedPaths.catalogPath),
         metadata: metadata,
@@ -352,6 +359,8 @@ class FotoAtlasCore {
       if (autoMetadata) metadata.enableAuto();
       if (scheduleIntegrity) integrity.enableSchedule();
       if (autoSimilar) similar.enableAuto();
+      // Pastas de entrada: só com o app aberto (ADR 0033).
+      if (watchInboxes) unawaited(core.inbox.start());
       return core;
     } catch (_) {
       await helper?.close();
@@ -431,6 +440,7 @@ class FotoAtlasCore {
 
   Future<void> _close(void Function(List<ShutdownStep>)? onProgress, Duration stepTimeout) async {
     sources.stopMonitoring();
+    await inbox.stop();
     final runningScans = scans.runningProgress.length;
     final steps = <ShutdownStep>[
       if (copies.isRunning)

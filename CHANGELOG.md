@@ -4,6 +4,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.4.0-beta.5] — 2026-12-06 (pré-lançamento)
+
+Fase 10, etapa 5. Traz tudo da `1.4.0-beta.4`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item e de `docs\roteiro-teste-fase-10.md`.
+
+### Adicionado
+- **Pastas de entrada** (Dispositivos › Mais opções, em qualquer pasta, pendrive ou HD — nunca celular): com o FotoAtlas aberto, a pasta é relida ao abrir, a cada 30 minutos e quando o Windows avisa que ela mudou. O Início mostra "N fotos e vídeos novos em "Downloads" — M sem backup", com **Ver**, **Fazer backup** (o assistente já com a pasta marcada como origem) e **Dispensar**. **Nada é copiado sozinho**; arquivos ainda baixando são ignorados; "sem backup" = sem cópia conferida em outro disco.
+- Pergunte ao FotoAtlas: "quero ser avisado de fotos novas em Downloads".
+
+### Testes
+- Core: novas desde o marco, sem backup (outro disco conta, outra pasta do mesmo disco não), ainda conferindo, dispensar, celular recusado, o aviso do Windows relendo a pasta sozinho e teste de arquitetura (só lê, nunca copia).
+- Roteiro da Fase 10, item e, automático com capturas (`app\integration_test\roteiro_fase10e.dart`).
+
 ## [1.4.0-beta.4] — 2026-12-06 (pré-lançamento)
 
 Fase 10, etapa 4. Traz tudo da `1.4.0-beta.3`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item d de `docs\roteiro-teste-fase-10.md`.

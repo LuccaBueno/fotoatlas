@@ -273,6 +273,14 @@ void main() {
     }
   });
 
+  test('pastas de entrada só leem e nunca copiam sozinhas (ADR 0033)', () {
+    final src = File(p.join('lib', 'src', 'inbox', 'inbox_service.dart')).readAsStringSync();
+    const more = ['CopyService', 'copies.', 'DedupeService', 'RecycleBin', 'ReorgService', 'safe_io/', 'ops/'];
+    for (final api in [..._writeApis, ...more]) {
+      expect(src, isNot(contains(api)), reason: 'inbox_service.dart usa $api');
+    }
+  });
+
   test('o app nunca recodifica uma foto: codificar imagem só no cache de miniaturas', () {
     // Regra do usuário (2026-11-15): a qualidade de uma foto nunca muda.
     // Decodificar (ler) pode; codificar só para gravar a miniatura no cache.

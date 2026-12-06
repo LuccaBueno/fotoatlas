@@ -250,3 +250,19 @@ final remindersProvider = FutureProvider<List<Reminder>>((ref) async {
   final backend = ref.watch(healthBackendProvider);
   return backend == null ? const [] : backend.reminders();
 });
+
+/// Pastas de entrada marcadas (ids).
+final inboxesProvider = FutureProvider<List<String>>((ref) async {
+  ref.watch(remindersRevisionProvider);
+  final backend = ref.watch(healthBackendProvider);
+  return backend == null ? const [] : backend.inboxes();
+});
+
+/// Novidades das pastas de entrada: recalculadas quando o catálogo muda
+/// (a cobertura já agrupa as mudanças) ou quando algo é dispensado.
+final inboxNewsProvider = FutureProvider<List<InboxNews>>((ref) async {
+  ref.watch(remindersRevisionProvider);
+  ref.watch(coverageProvider);
+  final backend = ref.watch(healthBackendProvider);
+  return backend == null ? const [] : backend.inboxNews();
+});

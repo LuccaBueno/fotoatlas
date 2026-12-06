@@ -10,6 +10,7 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 | b. Copiar um HD para outro HD (2ª cópia, que nunca apaga) | `1.4.0-beta.2` | pronto para testar (b.1–b.6 automáticos) |
 | c. O que já posso apagar de… e "E se eu apagar…?" (só uma lista; nada é apagado) | `1.4.0-beta.3` | pronto para testar (c.1–c.5 automáticos) |
 | d. Lembretes de backup e rodízio do HD fora de casa | `1.4.0-beta.4` | pronto para testar (d.1–d.3 automáticos) |
+| e. Pastas de entrada (avisar fotos novas sem backup; nada é copiado sozinho) | `1.4.0-beta.5` | pronto para testar (e.1–e.4 automáticos) |
 
 ## Antes de começar
 
@@ -146,6 +147,28 @@ Os lembretes dependem de dias passando; no teste automático as datas são simul
 
 **d.4. Pergunte ao FotoAtlas.** "como o FotoAtlas me lembra de fazer backup?" traz a resposta certa primeiro, com **Abrir Configurações**.
 > Conferido automaticamente (`app\test\ask_test.dart`).
+## e. Pastas de entrada (1.4.0-beta.5)
+
+Abra a demonstração com `v1.4.0-beta.5`. Use a pasta `PC\Fotos` do item a.
+
+**e.1. Marcar.** Em **Dispositivos**, no cartão de `Fotos`, **Mais opções › Avisar quando chegarem fotos novas (pasta de entrada)**. Aparece: "Com o FotoAtlas aberto, "Fotos" é relido a cada 30 minutos e quando mudar… Nada é copiado sozinho." O que já estava na pasta não conta como novo.
+> **[automático]** (captura `e1-pasta-de-entrada-ligada`).
+
+**e.2. Chega uma foto nova.** Com o FotoAtlas aberto, copie uma foto qualquer da demonstração para a pasta (pelo Explorador ou assim):
+```powershell
+Copy-Item -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Viagens (mapa)\Rio\IMG_4001.JPG' -Destination 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Saúde do backup\PC\Fotos\nova.JPG'
+```
+Em cerca de 1 minuto (o Windows avisa a mudança; o FotoAtlas espera 1 minuto juntando avisos), o Início mostra "1 foto ou vídeo novo em "Fotos" desde … — 1 sem backup." com **Ver**, **Fazer backup** e **Dispensar** (se a foto já tiver cópia em outro disco, ela não conta como "sem backup"; como as pastas da demonstração ficam no mesmo disco, aqui ela conta). Arquivos ainda baixando (`.crdownload`, `.part`, `.tmp`) não contam.
+> **[automático]** (captura `e2-foto-nova-sem-backup`; no teste a releitura é pedida direto, e o aviso do Windows tem teste próprio no core). **Para você olhar:** o tempo até o aviso aparecer com o FotoAtlas aberto.
+
+**e.3. Fazer backup.** Abre o assistente com `Fotos` já marcada como origem.
+> **[automático]** (captura `e3-assistente-com-a-origem`).
+
+**e.4. Dispensar.** O aviso some até chegarem outras fotos. Nada foi copiado.
+> **[automático]**.
+
+**e.5. Celular não.** Um celular não tem a opção (ele precisa de cabo e é lento: para ele, os lembretes do item d). Pergunte ao FotoAtlas: "quero ser avisado de fotos novas em Downloads" traz a resposta certa.
+> Conferido automaticamente (core e `app\test\ask_test.dart`).
 ## Resultado
 
 Anote o que não funcionou ou ficou confuso (número do passo + o que aconteceu) e mande na conversa.

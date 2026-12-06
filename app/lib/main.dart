@@ -78,6 +78,7 @@ class FotoAtlasAppState extends State<FotoAtlasApp> {
         backupOnOpen: true,
         scheduleIntegrity: true,
         autoSimilar: true,
+        watchInboxes: true,
       ))();
   late final AppLifecycleListener _lifecycle;
   late final DemoMode _demo = widget.demoMode ?? DemoMode.fromEnvironment();

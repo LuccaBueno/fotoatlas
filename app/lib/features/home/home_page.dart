@@ -14,6 +14,7 @@ import '../backup/backup_store.dart';
 import '../backup/backup_wizard.dart';
 import '../health/health_ui.dart';
 import '../reminders/reminders_ui.dart';
+import '../inbox/inbox_ui.dart';
 import '../integrity/integrity_ui.dart';
 
 /// Início: as respostas às perguntas "o que eu tenho e onde está?" e "o que já
@@ -43,6 +44,8 @@ class HomePage extends ConsumerWidget {
                   if (ref.watch(healthBackendProvider) != null) ...[
                     // Lembretes (Fase 10.4): um por dispositivo, só aqui.
                     const RemindersBanner(),
+                    // Pastas de entrada (Fase 10.5): fotos novas sem backup.
+                    const InboxBanner(),
                     const HealthPanel(showDetailsButton: true),
                     const SizedBox(height: 16),
                   ],
