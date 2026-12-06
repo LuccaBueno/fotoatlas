@@ -231,3 +231,22 @@ final healthProvider = StreamProvider<HealthReport?>((ref) {
   final backend = ref.watch(healthBackendProvider);
   return backend == null ? Stream.value(null) : backend.watchHealth();
 });
+
+/// Muda quando um lembrete é adiado ou as preferências mudam (recalcula).
+final remindersRevisionProvider = NotifierProvider<RemindersRevision, int>(RemindersRevision.new);
+
+class RemindersRevision extends Notifier<int> {
+  @override
+  int build() => 0;
+  void bump() => state++;
+}
+
+/// Lembretes de agora (Fase 10.4): recalculados quando dispositivos ou
+/// tarefas mudam. Vazio sem o backend da saúde.
+final remindersProvider = FutureProvider<List<Reminder>>((ref) async {
+  ref.watch(remindersRevisionProvider);
+  ref.watch(sourcesProvider);
+  ref.watch(operationsProvider);
+  final backend = ref.watch(healthBackendProvider);
+  return backend == null ? const [] : backend.reminders();
+});

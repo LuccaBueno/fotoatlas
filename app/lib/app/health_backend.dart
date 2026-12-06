@@ -20,6 +20,14 @@ abstract interface class HealthBackend {
 
   /// "E se eu apagar…?" (só leitura).
   Future<WhatIfResult> whatIf(String sourceId, {String folder = ''});
+
+  /// Lembretes (Fase 10.4, ADR 0033).
+  Future<List<Reminder>> reminders();
+  Future<ReminderSettings> reminderSettings();
+  Future<void> snoozeReminder(String sourceId);
+  Future<void> setRemindersEnabled(bool enabled);
+  Future<void> setReminderDevice(String sourceId, bool enabled);
+  Future<void> setReminderDays(String sourceId, int? days);
 }
 
 class CoreHealthBackend implements HealthBackend {
@@ -48,4 +56,22 @@ class CoreHealthBackend implements HealthBackend {
   @override
   Future<WhatIfResult> whatIf(String sourceId, {String folder = ''}) =>
       core.releasable.whatIf(sourceId, folder: folder);
+
+  @override
+  Future<List<Reminder>> reminders() => core.reminders.due();
+
+  @override
+  Future<ReminderSettings> reminderSettings() => core.reminders.settings();
+
+  @override
+  Future<void> snoozeReminder(String sourceId) => core.reminders.snooze(sourceId);
+
+  @override
+  Future<void> setRemindersEnabled(bool enabled) => core.reminders.setEnabled(enabled);
+
+  @override
+  Future<void> setReminderDevice(String sourceId, bool enabled) => core.reminders.setDeviceEnabled(sourceId, enabled);
+
+  @override
+  Future<void> setReminderDays(String sourceId, int? days) => core.reminders.setDays(sourceId, days);
 }

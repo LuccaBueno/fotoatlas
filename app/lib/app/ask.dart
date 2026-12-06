@@ -308,6 +308,16 @@ const askAnswers = [
     AskAction.devices,
   ),
   AskAnswer(
+    'lembretes',
+    'Como faço para o FotoAtlas me lembrar de fazer backup?',
+    'Os lembretes já vêm ligados: quando o último backup de um dispositivo fica com mais de 30 dias (ou o celular não é '
+        'lido há 30 dias), aparece um aviso no Início com "Fazer backup agora" e "Lembrar em 7 dias". Para o HD guardado '
+        'fora de casa, o aviso vem com 90 dias e diz quantas fotos não estão nele. Em Configurações › Lembretes dá para '
+        'mudar o prazo de cada dispositivo ou desligar. Nunca abre janela nem notificação do Windows.',
+    ['lembrete', 'lembrar', 'me lembra', 'avisar backup', 'esqueco', 'esquecer de fazer backup', 'rodizio'],
+    AskAction.settings,
+  ),
+  AskAnswer(
     'saude',
     'Minhas fotos estão seguras? Em quantos lugares elas estão?',
     'Abra "Saúde do backup" no menu lateral (ou o cartão no Início). Ele mostra quantas fotos e vídeos estão só em 1 '

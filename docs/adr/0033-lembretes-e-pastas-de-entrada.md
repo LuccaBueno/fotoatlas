@@ -34,3 +34,8 @@ Configurações em `settings`; sem migração.
 
 - Sem dependência nova. Se o usuário quiser notificações do Windows depois, isso vira outra decisão (dependência e licença a avaliar).
 - Releituras periódicas usam o scan com checkpoint em isolate (sem travar a interface) e cedem a vez a tarefas do usuário.
+
+## Atualização (2026-12-06, implementação da 10.4)
+- `ReminderService` (core; `now` injetável). Prioridade por dispositivo: HD fora de casa → rodízio (última cópia recebida ou leitura, o mais recente; "N fotos não estão nele" = conteúdos conferidos em outros dispositivos ausentes dele); origem com backup → último backup (cópia concluída, com ou sem erros, com itens dela; cancelada não conta; mostra quantos ficaram de fora); celular sem backup → última leitura completa. Dispositivo nunca lido nem copiado não ganha lembrete (a Saúde do backup já mostra "nunca escaneado").
+- Dias = horas desde a data ÷ 24 (UTC): sem efeito de fuso ou horário de verão.
+- Preferências em `settings` (`reminders.enabled`, `reminders.days`, `reminders.off`, `reminders.snooze`). Configurações › Lembretes e, no Início, ⚙ leva até lá.

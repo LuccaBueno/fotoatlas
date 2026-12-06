@@ -7,6 +7,7 @@ import 'compare/compare_service.dart';
 import 'coverage/coverage_service.dart';
 import 'health/health_service.dart';
 import 'releasable/releasable_service.dart';
+import 'reminders/reminder_service.dart';
 import 'dedupe/dedupe_service.dart';
 import 'devices/devices.dart';
 import 'hash/hash_service.dart';
@@ -42,6 +43,7 @@ class FotoAtlasCore {
     required this.coverage,
     required this.health,
     required this.releasable,
+    required this.reminders,
     required this.compare,
     required this.backups,
     required this.metadata,
@@ -77,6 +79,9 @@ class FotoAtlasCore {
 
   /// "O que já posso apagar de…" e "E se eu apagar…?" (ADR 0032; só leitura).
   final ReleasableService releasable;
+
+  /// Lembretes de backup e rodízio do HD fora de casa (ADR 0033; só consulta).
+  final ReminderService reminders;
 
   /// Comparação A × B com escopo livre e escopos salvos.
   final CompareService compare;
@@ -305,6 +310,7 @@ class FotoAtlasCore {
         coverage: CoverageService(catalog.db),
         health: HealthService(catalog.db, sources),
         releasable: ReleasableService(catalog.db, sources),
+        reminders: ReminderService(catalog.db, sources),
         compare: CompareService(catalog.db, sources),
         backups: CatalogBackupService(catalog.db, resolvedPaths.catalogPath),
         metadata: metadata,

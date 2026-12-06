@@ -9,6 +9,7 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 | a. Saúde do backup (em quantos lugares estão as fotos, "Onde fica" e o que o FotoAtlas ainda não sabe) | `1.4.0-beta.1` | pronto para testar (a.1–a.6 automáticos) |
 | b. Copiar um HD para outro HD (2ª cópia, que nunca apaga) | `1.4.0-beta.2` | pronto para testar (b.1–b.6 automáticos) |
 | c. O que já posso apagar de… e "E se eu apagar…?" (só uma lista; nada é apagado) | `1.4.0-beta.3` | pronto para testar (c.1–c.5 automáticos) |
+| d. Lembretes de backup e rodízio do HD fora de casa | `1.4.0-beta.4` | pronto para testar (d.1–d.3 automáticos) |
 
 ## Antes de começar
 
@@ -129,6 +130,21 @@ Abra a demonstração com `v1.4.0-beta.3`. Use as pastas do item a (`PC\Fotos`, 
 > Manual. O core tem teste com a data simulada.
 
 **c.7. Pergunte ao FotoAtlas.** "o que já posso apagar do celular?" e "e se eu apagar esta pasta?" trazem a resposta certa primeiro.
+> Conferido automaticamente (`app\test\ask_test.dart`).
+## d. Lembretes de backup e rodízio do HD fora de casa (1.4.0-beta.4)
+
+Os lembretes dependem de dias passando; no teste automático as datas são simuladas no catálogo. No seu teste, olhe as telas e os textos.
+
+**d.1. Avisos no Início.** Quando o último backup de um dispositivo foi há 30 dias ou mais, aparece no Início, acima da Saúde do backup: "O último backup de "X" para "HD" foi há N dias." com **Fazer backup agora**, **Lembrar em 7 dias** e ⚙. Para um celular nunca copiado e não lido há 30 dias: "Faz N dias que "X" não é lido…". Para o HD marcado **Guardado fora de casa** (item a), o prazo é 90 dias: ""HD" (guardado fora de casa) não recebe cópias há N dias: M fotos e vídeos não estão nele. Traga-o, atualize e leve de volta." com **Atualizar "HD"** (a 2ª cópia do item b) e **Conferir "HD"** (verificação de integridade, só se conectado). Um aviso por dispositivo, nunca janela nem notificação do Windows.
+> **[automático]** (captura `d1-lembretes-no-inicio`), com um backup "de 100 dias atrás" e o HD 2 fora de casa.
+
+**d.2. Lembrar em 7 dias.** O aviso daquele dispositivo some por 7 dias; os outros continuam.
+> **[automático]** (captura `d2-lembrar-em-7-dias`).
+
+**d.3. Configurações › Lembretes.** Liga/desliga todos, liga/desliga cada dispositivo e muda o prazo de cada um ("a cada 30 dias"). Desligado, nada aparece no Início.
+> **[automático]** (captura `d3-configuracoes-lembretes`). **Para você olhar:** se os textos e o prazo padrão (30 dias; 90 para o HD fora de casa) fazem sentido para o seu uso.
+
+**d.4. Pergunte ao FotoAtlas.** "como o FotoAtlas me lembra de fazer backup?" traz a resposta certa primeiro, com **Abrir Configurações**.
 > Conferido automaticamente (`app\test\ask_test.dart`).
 ## Resultado
 

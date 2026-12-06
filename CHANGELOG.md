@@ -4,6 +4,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.4.0-beta.4] — 2026-12-06 (pré-lançamento)
+
+Fase 10, etapa 4. Traz tudo da `1.4.0-beta.3`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item d de `docs\roteiro-teste-fase-10.md`.
+
+### Adicionado
+- **Lembretes de backup** no Início (no máximo um por dispositivo; nunca janela nem notificação do Windows): "O último backup de "X" para "HD" foi há N dias" (30 dias; conta backup concluído com erros e diz quantos ficaram de fora; cancelado não conta) e, para celular sem backup, "Faz N dias que "X" não é lido". Botões **Fazer backup agora** e **Lembrar em 7 dias**.
+- **Rodízio do HD guardado fora de casa** (90 dias): "não recebe cópias há N dias: M fotos e vídeos não estão nele", com **Atualizar** (2ª cópia) e **Conferir** (verificação de integridade, se conectado).
+- **Configurações › Lembretes:** ligar/desligar todos, cada dispositivo e o prazo de cada um.
+- Pergunte ao FotoAtlas: "como o FotoAtlas me lembra de fazer backup?".
+
+### Testes
+- Core: prazos (29/30/31 dias), dispositivo nunca lido, backup concluído com erros, cancelado, rodízio, adiar, prazo próprio e desligar.
+- Roteiro da Fase 10, item d, automático com as datas simuladas (`app\integration_test\roteiro_fase10d.dart`).
+
 ## [1.4.0-beta.3] — 2026-12-05 (pré-lançamento)
 
 Fase 10, etapa 3. Traz tudo da `1.4.0-beta.2` e as correções de segurança da `1.3.0-beta.11` (migração atômica, Lixeira, zip). Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item c de `docs\roteiro-teste-fase-10.md`.
