@@ -4,6 +4,29 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.4.0-beta.6] — 2026-12-07 (pré-lançamento)
+
+Fase 10, etapa 6 (a última da fase). Traz tudo da `1.4.0-beta.5`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item f de `docs\roteiro-teste-fase-10.md`.
+
+### Adicionado
+- **Pastas parecidas e juntar** (Dispositivos › Mais opções, em HD, pendrive ou pasta — nunca celular): mostra pares de pastas do mesmo dispositivo com muito conteúdo em comum (só lê). Ao escolher a pasta que fica, a **prévia completa** mostra o que é único (vai ser movido, origem → destino; nome igual com outro conteúdo ganha sufixo) e o que é repetido (com a cópia que fica), com quantidades e tamanhos, e pode ser **exportada em CSV**.
+- **Dois passos, sempre separados e confirmados um de cada vez:** (1) **mover os únicos** — cada um é relido e conferido pelo conteúdo antes de mover; o que mudou ou sumiu fica onde está, com o motivo; Desfazer em Tarefas; nada vai para a Lixeira; (2) só depois, numa tela própria e com nada marcado, **Limpar repetidos** só da pasta que sai: reconferência na hora, só Lixeira do Windows, **nunca a última cópia**; se a cópia que fica sumiu ou mudou, ou o disco saiu, o repetido é pulado com o motivo.
+- Pergunte ao FotoAtlas: "tenho duas pastas quase iguais" (sem passar na frente de "apagar as fotos iguais", que continua levando ao Limpar repetidos).
+
+### Corrigido antes de publicar (revisão local da 10.6)
+- Passo 2: marcar um repetido não leva mais junto um "irmão" não marcado (mesmo conteúdo na mesma pasta); só sai o que foi marcado.
+- Queda no meio do passo 1: a tela agora lê o estado no diário. Com uma reorganização ainda aberta (pausada depois da queda, ou um Desfazer), os dois passos ficam trancados e a tela manda continuar ou cancelar em Tarefas — não dá mais para começar um segundo passo 1 com os mesmos arquivos. O passo 2 é liberado quando o passo 1 terminou, mesmo com arquivos que ficaram; se nada foi movido, a tela diz por quê.
+- A conferência antes de mover roda fora da tela, com "Conferindo… N de M" e **Cancelar** (nada é movido se cancelar); antes podia travar a janela em pastas grandes.
+- Acompanhantes (.xmp, .aae, .thm) vão junto com o único que acompanham, com o nome novo; um repetido com acompanhante e as fotos RAW+JPEG ou Live Photo com os dois arquivos na pasta ficam onde estão, com o motivo (nada é separado).
+- Erros (disco desconectado, escaneamento começando, outra limpeza) aparecem na tela, com "nada foi movido" ou "nada foi para a Lixeira".
+- Pastas com dezenas de milhares de fotos não esbarram mais no limite do SQLite (consultas em lotes, também no Limpar repetidos).
+- Pastas escritas de outro jeito (`\`, `/` no fim, espaços) são normalizadas; pasta que fica inexistente é recusada (CLI).
+- Em Tarefas, o cartão diz "juntar pastas (passo 1: os arquivos únicos)"; no celular, a opção aparece desligada, dizendo por quê.
+
+### Testes
+- Core: pares achados, prévia (únicos, repetidos, sufixo, não conferidos bloqueiam, celular recusado), arquivo mudado entre a prévia e o passo 1, Limpar repetidos restrito à pasta que sai.
+- Queda de energia: a CLI é morta em 4 pontos de cada passo; recuperação repetida 3 vezes e retomada, sem perder nem duplicar arquivo.
+- Roteiro da Fase 10, item f, automático com capturas (`app\integration_test\roteiro_fase10f.dart`).
 ## [1.4.0-beta.5] — 2026-12-06 (pré-lançamento)
 
 Fase 10, etapa 5. Traz tudo da `1.4.0-beta.4`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item e de `docs\roteiro-teste-fase-10.md`.

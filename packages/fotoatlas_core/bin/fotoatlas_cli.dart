@@ -345,6 +345,9 @@ Future<int> _run(FotoAtlasCore core, List<String> args) async {
       for (final r in plan.repeated) {
         stdout.writeln('REPEATED ${r.relPath} (fica ${r.keepRelPath})');
       }
+      for (final k in plan.kept) {
+        stdout.writeln('KEPT $k');
+      }
       if (step == 'plan') return 0;
       if (!rest.contains('--yes')) {
         stdout.writeln('Nada foi mudado. Repita com --yes para confirmar.');

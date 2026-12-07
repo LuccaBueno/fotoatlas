@@ -275,7 +275,11 @@ final mergeBackendProvider = Provider<MergeBackend?>((ref) => null);
 abstract interface class MergeBackend {
   Future<List<FolderPair>> pairs(String sourceId);
   Future<MergePlan> plan(String sourceId, {required String from, required String into});
-  Future<MergeMoveStart> startMove(MergePlan plan);
+  Future<MergeMoveStart> startMove(
+    MergePlan plan, {
+    Future<void>? stop,
+    void Function(int done, int total)? onProgress,
+  });
   Future<DedupePreview> cleanupPreview(
     String sourceId, {
     required String from,
@@ -297,7 +301,11 @@ class CoreMergeBackend implements MergeBackend {
       core.merge.plan(sourceId, from: from, into: into);
 
   @override
-  Future<MergeMoveStart> startMove(MergePlan plan) => core.merge.startMove(plan);
+  Future<MergeMoveStart> startMove(
+    MergePlan plan, {
+    Future<void>? stop,
+    void Function(int done, int total)? onProgress,
+  }) => core.merge.startMove(plan, stop: stop, onProgress: onProgress);
 
   @override
   Future<DedupePreview> cleanupPreview(

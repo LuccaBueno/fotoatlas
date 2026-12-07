@@ -263,11 +263,17 @@ class _Actions extends ConsumerWidget {
                 value: 'releasable',
                 child: const Text('O que já posso apagar daqui? (só uma lista)'),
               ),
-              if (!source.isPhone && ref.read(mergeBackendProvider) != null)
+              if (ref.read(mergeBackendProvider) != null)
                 PopupMenuItem(
                   key: ValueKey('merge-open-${source.id}'),
                   value: 'merge',
-                  child: const Text('Pastas parecidas e juntar…'),
+                  // Celular: a restrição é dita na tela (ADR 0029).
+                  enabled: !source.isPhone,
+                  child: Text(
+                    source.isPhone
+                        ? 'Pastas parecidas e juntar… (não no celular: o FotoAtlas nunca move nada nele)'
+                        : 'Pastas parecidas e juntar…',
+                  ),
                 ),
               if (!source.isPhone)
                 CheckedPopupMenuItem(

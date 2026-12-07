@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:fotoatlas_core/fotoatlas_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -137,6 +138,8 @@ void main() {
   });
 
   test('nunca a última cópia: se a cópia que fica sumiu, o repetido não vai para a Lixeira', () async {
+    await env.core.merge.startMove(await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos'));
+    await env.core.reorg.waitIdle();
     final plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
     final preview = await env.core.merge.cleanupPreview(
       hd,
@@ -164,5 +167,156 @@ void main() {
     await env.db.customStatement("UPDATE sources SET kind = 'phone' WHERE id = ?", [hd]);
     plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
     expect(plan.blocker, contains('Celular'));
+  });
+
+  // --- Correções da revisão da 10.6 ---------------------------------------
+
+  test('passo 2: só o arquivo marcado sai; o irmão não marcado (mesmo conteúdo, mesma pasta) fica', () async {
+    env.write('HD/WhatsApp antigo/IMG_1 (1).jpg', bytes(1));
+    await env.scan(hd);
+    await env.hashAll();
+    await env.core.merge.startMove(await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos'));
+    await env.core.reorg.waitIdle();
+    final plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
+    final one = plan.repeated.firstWhere((r) => r.relPath == 'WhatsApp antigo/IMG_1.jpg');
+    expect(plan.repeated.where((r) => r.contentId == one.contentId), hasLength(2));
+    final preview = await env.core.merge.cleanupPreview(
+      hd,
+      from: 'WhatsApp antigo',
+      into: 'Fotos',
+      instanceIds: {one.instanceId},
+    );
+    expect([for (final r in preview.removals) r.relPath], ['WhatsApp antigo/IMG_1.jpg']);
+    expect(preview.groups, 1);
+    await env.core.dedupe.start(preview);
+    await env.core.dedupe.waitIdle();
+    expect(file('WhatsApp antigo/IMG_1.jpg').existsSync(), isFalse);
+    expect(file('WhatsApp antigo/IMG_1 (1).jpg').readAsBytesSync(), bytes(1), reason: 'não marcado: fica');
+    expect(binDir.listSync(), hasLength(1));
+  });
+
+  test(
+    'passo 2 trancado até o passo 1 terminar (pelo diário, não pela tela); reorganização aberta tranca os dois',
+    () async {
+      var plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
+      expect((plan.moveDone, plan.canClean), (false, false));
+      final early = await env.core.merge.cleanupPreview(
+        hd,
+        from: 'WhatsApp antigo',
+        into: 'Fotos',
+        instanceIds: {for (final r in plan.repeated) r.instanceId},
+      );
+      expect(early.canStart, isFalse);
+      expect(early.blocker, contains('depois que o passo 1 terminar'));
+
+      // Um passo 1 aberto (ex.: pausado depois de uma queda) tranca tudo, numa tela nova.
+      await env.db.customStatement(
+        "INSERT INTO operations (id, kind, status, dest_source_id, dest_root_rel, template, conflict_policy, params_json, "
+        "created_at, confirmed_at) VALUES ('op-aberta', 'reorganize_move', 'paused', ?, 'Fotos', ?, 'suffix', "
+        "'{\"folder\":\"WhatsApp antigo\"}', 1, 1)",
+        [hd, FolderMergeService.mergeTemplate],
+      );
+      plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
+      expect(plan.openMoveId, 'op-aberta');
+      expect(plan.blocker, contains('ainda aberta'));
+      expect((plan.canMove, plan.canClean), (false, false));
+      await env.db.customStatement("UPDATE operations SET status = 'cancelled' WHERE id = 'op-aberta'");
+
+      // Passo 1 terminado com um arquivo que ficou (completed_with_errors) também libera o passo 2.
+      plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
+      final start = await env.core.merge.startMove(plan);
+      await env.core.reorg.waitIdle();
+      await env.db.customStatement("UPDATE operations SET status = 'completed_with_errors' WHERE id = ?", [
+        start.operationId,
+      ]);
+      plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
+      expect((plan.moveDone, plan.canClean), (true, true));
+    },
+  );
+
+  test('passo 1 com plano velho é recusado (outra reorganização aberta): nada é movido', () async {
+    final plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
+    final first = await env.core.merge.startMove(plan);
+    // A mesma prévia de novo, antes de o primeiro terminar (ou depois): nunca cria um segundo.
+    await expectLater(env.core.merge.startMove(plan), throwsA(isA<StateError>()));
+    await env.core.reorg.waitIdle();
+    expect(await env.count("SELECT COUNT(*) FROM operations WHERE kind = 'reorganize_move'"), 1);
+    expect(first.operationId, isNotNull);
+  });
+
+  test('acompanhantes: o .xmp do único vai junto (com o nome novo); repetido com .xmp fica, com o motivo', () async {
+    env
+      ..write('HD/WhatsApp antigo/IMG_9.xmp', bytes(91))
+      ..write('HD/WhatsApp antigo/IMG_2.xmp', bytes(92));
+    await env.scan(hd);
+    await env.hashAll();
+    final plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
+    expect(
+      {for (final m in plan.unique) m.srcRelPath: m.dstRelPath},
+      {'WhatsApp antigo/IMG_9.jpg': 'Fotos/IMG_9_1.jpg', 'WhatsApp antigo/IMG_9.xmp': 'Fotos/IMG_9_1.xmp'},
+    );
+    expect(plan.uniqueCount, 1);
+    expect(plan.repeated.map((r) => r.relPath), isNot(contains('WhatsApp antigo/IMG_2.jpg')));
+    expect(plan.kept.single, contains('IMG_2.jpg'));
+    await env.core.merge.startMove(plan);
+    await env.core.reorg.waitIdle();
+    expect(file('Fotos/IMG_9_1.xmp').readAsBytesSync(), bytes(91));
+    expect(file('WhatsApp antigo/IMG_2.xmp').existsSync(), isTrue);
+  });
+
+  test(
+    'RAW+JPEG (ou Live Photo) com os dois arquivos na pasta que sai: ficam juntos onde estão, com o motivo',
+    () async {
+      env
+        ..write('HD/WhatsApp antigo/DSC_5.jpg', bytes(55))
+        ..write('HD/WhatsApp antigo/DSC_5.cr2', bytes(56));
+      await env.scan(hd);
+      await env.hashAll();
+      Future<int> contentOf(String rel) async =>
+          (await env.db
+                  .customSelect(
+                    'SELECT content_id FROM file_instances WHERE rel_path = ?',
+                    variables: [Variable.withString(rel)],
+                  )
+                  .getSingle())
+              .read<int>('content_id');
+      await env.core.items.group([
+        await contentOf('WhatsApp antigo/DSC_5.jpg'),
+        await contentOf('WhatsApp antigo/DSC_5.cr2'),
+      ]);
+      final plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
+      expect(plan.unique.map((m) => m.srcRelPath), ['WhatsApp antigo/IMG_9.jpg']);
+      expect(plan.kept, hasLength(2));
+      expect(plan.kept, everyElement(contains('RAW+JPEG ou Live Photo')));
+    },
+  );
+
+  test('pastas escritas de outro jeito são normalizadas; pasta que fica inexistente é recusada', () async {
+    final plan = await env.core.merge.plan(hd, from: r'WhatsApp antigo\', into: ' Fotos/ ');
+    expect((plan.from, plan.into, plan.blocker), ('WhatsApp antigo', 'Fotos', null));
+    expect(plan.unique, hasLength(1));
+    final typo = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotso');
+    expect(typo.blocker, contains('não tem arquivos no catálogo'));
+    expect(typo.canMove, isFalse);
+  });
+
+  test('conferência do passo 1 cancelada: nada é movido nem gravado', () async {
+    final plan = await env.core.merge.plan(hd, from: 'WhatsApp antigo', into: 'Fotos');
+    final progress = <(int, int)>[];
+    final start = await env.core.merge.startMove(
+      plan,
+      stop: Future.value(),
+      onProgress: (d, t) => progress.add((d, t)),
+    );
+    expect(start.cancelled, isTrue);
+    expect(start.operationId, isNull);
+    expect(await env.count('SELECT COUNT(*) FROM operations'), 0);
+    expect(file('WhatsApp antigo/IMG_9.jpg').existsSync(), isTrue);
+  });
+
+  test('muitos conteúdos de uma vez (acima do limite de variáveis do SQLite): sem erro', () async {
+    final groups = await env.core.dedupe.groups(hd, contentIds: {for (var i = 1; i <= 40000; i++) i});
+    expect(groups.map((g) => g.copies.length), everyElement(greaterThanOrEqualTo(2)));
+    expect(groups, hasLength(3));
   });
 }

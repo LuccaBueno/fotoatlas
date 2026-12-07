@@ -11,6 +11,7 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 | c. O que já posso apagar de… e "E se eu apagar…?" (só uma lista; nada é apagado) | `1.4.0-beta.3` | pronto para testar (c.1–c.5 automáticos) |
 | d. Lembretes de backup e rodízio do HD fora de casa | `1.4.0-beta.4` | pronto para testar (d.1–d.3 automáticos) |
 | e. Pastas de entrada (avisar fotos novas sem backup; nada é copiado sozinho) | `1.4.0-beta.5` | pronto para testar (e.1–e.4 automáticos) |
+| f. Pastas parecidas e juntar em dois passos (mover os únicos; depois, separado, repetidos para a Lixeira) | `1.4.0-beta.6` | pronto para testar (f.1–f.4 automáticos) |
 
 ## Antes de começar
 
@@ -169,6 +170,24 @@ Em cerca de 1 minuto (o Windows avisa a mudança; o FotoAtlas espera 1 minuto ju
 
 **e.5. Celular não.** Um celular não tem a opção (ele precisa de cabo e é lento: para ele, os lembretes do item d). Pergunte ao FotoAtlas: "quero ser avisado de fotos novas em Downloads" traz a resposta certa.
 > Conferido automaticamente (core e `app\test\ask_test.dart`).
+## f. Pastas parecidas e juntar (1.4.0-beta.6)
+
+Abra a demonstração com `v1.4.0-beta.6`. O `run-app.ps1 -DemoPersistente` cria a pasta `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Pastas parecidas`, com duas subpastas quase iguais (`Fotos` e `WhatsApp antigo`). Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, cadastre `Pastas parecidas` e clique em **Escanear**; espere a conferência terminar.
+
+**f.1. Achar.** No cartão de `Pastas parecidas`, **Mais opções › Pastas parecidas e juntar…**. Aparece o par `Fotos` × `WhatsApp antigo`, com "iguais 3", o que só existe em cada uma e os botões **Juntar em Fotos** e **Juntar em WhatsApp antigo**. Nada muda só por abrir.
+> **[automático]** (captura `f1-pastas-parecidas`).
+
+**f.2. Prévia completa.** **Juntar em Fotos**. A prévia mostra o **Passo 1** (2 arquivos únicos, com origem → destino; um deles ganha sufixo porque já existe outro `IMG_0009.JPG` diferente em `Fotos`) e o **Passo 2 (depois, separado)** (3 repetidos, com a cópia que fica), com quantidades e tamanhos. **Exportar a prévia (CSV)** grava um arquivo novo (nunca substitui). O botão do passo 2 fica desligado até o passo 1 terminar.
+> **[automático]** (captura `f2-previa-completa`). **Para você olhar:** se a prévia deixa claro o que vai mudar.
+
+**f.3. Passo 1: mover os únicos.** **1. Mover 2 arquivos únicos…** pede uma confirmação só deste passo (**Mover os únicos**). Antes de mover, cada arquivo é conferido de novo pelo conteúdo ("Conferindo… N de M", com **Cancelar**: cancelando, nada é movido); o que mudou ou sumiu desde a prévia fica onde estava, com o motivo. Arquivos acompanhantes (.xmp, .aae) vão junto com a foto. Se o FotoAtlas fechar no meio, ao abrir esta tela de novo os dois passos ficam trancados até você continuar ou cancelar em Tarefas. Nada vai para a Lixeira. Em **Tarefas**, o cartão da reorganização tem **Desfazer** (os arquivos voltam para `WhatsApp antigo`).
+> **[automático]** (capturas `f3-confirmar-passo-1` e `f3-passo-1-terminado`). **Para você olhar:** o **Desfazer** em Tarefas (depois, refaça o passo 1 para seguir).
+
+**f.4. Passo 2: repetidos para a Lixeira, numa tela própria.** **2. Limpar repetidos…** abre outra tela, com **nada marcado**. Marque (ou **Marcar todos**), clique em **Ver a prévia** ("3 arquivos vão para a Lixeira"), depois em **Mandar 3 arquivos para a Lixeira…** e confirme. Só saem arquivos da pasta que sai; a cópia de `Fotos` fica sempre. Se a cópia que fica tiver sumido ou mudado, ou o disco sair, o repetido é pulado, com o motivo. O que não é foto nem vídeo (`leia.txt`) fica onde está. Para recuperar: Lixeira do Windows (o relatório CSV diz o que saiu e qual cópia ficou).
+> **[automático]** (capturas `f4-passo-2-previa` e `f4-passo-2-iniciado`; no teste automático a "Lixeira" é uma pasta de teste). **Para você olhar:** os arquivos na Lixeira do Windows e **Restaurar** um deles.
+
+**f.5. Queda no meio.** Fechar o FotoAtlas (ou faltar energia) no meio de qualquer um dos dois passos não perde nem duplica arquivo: ao abrir de novo, ele confere no disco o que já foi feito e termina ou desfaz com segurança. Celular nunca aparece aqui. Pergunte ao FotoAtlas: "tenho duas pastas quase iguais" traz a resposta certa.
+> Conferido automaticamente (testes de queda no core, em 4 pontos de cada passo, e `app\test\ask_test.dart`).
 ## Resultado
 
 Anote o que não funcionou ou ficou confuso (número do passo + o que aconteceu) e mande na conversa.

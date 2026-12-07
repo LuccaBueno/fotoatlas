@@ -378,6 +378,35 @@ const askAnswers = [
     ['fora de casa', 'guardado fora', 'nuvem', 'onedrive', 'onde fica', 'outro lugar', 'casa de parente'],
     AskAction.health,
   ),
+  // Só frases e palavras próprias (juntar, mesclar): "iguais" e "duas" soltas
+  // continuam levando ao Limpar repetidos.
+  AskAnswer(
+    'pastas-parecidas',
+    'Como juntar pastas parecidas (a mesma pasta copiada mais de uma vez)?',
+    'Em Dispositivos, no cartão do HD, pendrive ou pasta, abra "Mais opções" › "Pastas parecidas e juntar…". O '
+        'FotoAtlas mostra pares de pastas do mesmo dispositivo com muito conteúdo em comum. Ao escolher um par, a prévia '
+        'diz o que só existe na pasta que sai (vai para a pasta que fica) e o que é repetido, com quantidades e tamanhos; '
+        'dá para exportar em CSV. São dois passos separados: primeiro mover os únicos (conferidos pelo conteúdo e com '
+        'Desfazer em Tarefas) e, só depois, numa tela própria, mandar os repetidos para a Lixeira do Windows. Nunca sai a '
+        'última cópia, e celular nunca entra.',
+    [
+      'juntar',
+      'mesclar',
+      'unificar',
+      'juntar pastas',
+      'unir pastas',
+      'pastas parecidas',
+      'pastas quase iguais',
+      'duas pastas quase iguais',
+      'duas pastas',
+      'mesclar pastas',
+      'pastas iguais',
+      'pasta duplicada',
+      'pasta copiada',
+      'mesma pasta',
+    ],
+    AskAction.devices,
+  ),
 ];
 
 /// Tira acentos e deixa minúsculo ("Cópia" → "copia").

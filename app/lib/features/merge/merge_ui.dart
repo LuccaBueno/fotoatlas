@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -114,6 +115,15 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
   final List<String> _changed = [];
   bool _starting = false;
   String? _message;
+  Completer<void>? _stop;
+  (int, int)? _checked;
+
+  @override
+  void dispose() {
+    // Fechar a tela durante a conferência cancela (nada foi movido ainda).
+    if (_stop?.isCompleted == false) _stop!.complete();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -122,8 +132,12 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
   }
 
   Future<void> _load() async {
-    final p = await ref.read(mergeBackendProvider)!.plan(widget.source.id, from: widget.from, into: widget.into);
-    if (mounted) setState(() => _plan = p);
+    try {
+      final p = await ref.read(mergeBackendProvider)!.plan(widget.source.id, from: widget.from, into: widget.into);
+      if (mounted) setState(() => _plan = p);
+    } catch (e) {
+      if (mounted) setState(() => _message = 'Não foi possível montar a prévia: ${_reason(e)}');
+    }
   }
 
   Future<void> _export() async {
@@ -148,7 +162,7 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Passo 1: mover ${plural(p.unique.length, 'arquivo único', 'arquivos únicos')}?'),
+        title: Text('Passo 1: mover ${plural(p.uniqueCount, 'arquivo único', 'arquivos únicos')}?'),
         content: Text(
           '${plural(p.unique.length, 'arquivo', 'arquivos')} (${formatBytes(p.uniqueBytes)}) de "${_folder(p.from)}" '
           'vão para "${_folder(p.into)}", no mesmo disco. Cada um é conferido pelo conteúdo antes de mudar de pasta; '
@@ -166,19 +180,47 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
       ),
     );
     if (ok != true || !mounted) return;
-    setState(() => _starting = true);
+    final stop = Completer<void>();
+    setState(() {
+      _starting = true;
+      _stop = stop;
+      _checked = null;
+      _message = null;
+    });
     try {
-      final start = await ref.read(mergeBackendProvider)!.startMove(p);
+      final start = await ref
+          .read(mergeBackendProvider)!
+          .startMove(
+            p,
+            stop: stop.future,
+            onProgress: (done, total) {
+              if (mounted) setState(() => _checked = (done, total));
+            },
+          );
       if (mounted) {
         setState(() {
           _moveOp = start.operationId;
           _changed
             ..clear()
             ..addAll(start.changed);
+          if (start.cancelled) {
+            _message = 'Conferência cancelada: nada foi movido.';
+          } else if (start.operationId == null) {
+            _message =
+                'Nada foi movido: os arquivos únicos mudaram desde a prévia. Escaneie "${widget.source.name}" de '
+                'novo e volte.';
+          }
         });
       }
+    } catch (e) {
+      if (mounted) setState(() => _message = 'O passo 1 não começou: ${_reason(e)} Nada foi movido.');
     } finally {
-      if (mounted) setState(() => _starting = false);
+      if (mounted) {
+        setState(() {
+          _starting = false;
+          _stop = null;
+        });
+      }
     }
   }
 
@@ -190,8 +232,9 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
     final ops = ref.watch(operationsProvider).value ?? const <OperationView>[];
     final op = _moveOp == null ? null : ops.where((o) => o.id == _moveOp).firstOrNull;
     final moved = op != null && !op.isOpen;
-    // O passo 2 só depois do 1 (ou se não havia nada único para mover).
-    final step2 = p != null && p.blocker == null && (moved || p.unique.isEmpty);
+    // O passo 2 só depois do 1 (ou se não havia nada único para mover); o
+    // estado vem do diário (MergePlan.moveDone), não só desta tela.
+    final step2 = p != null && p.blocker == null && p.repeated.isNotEmpty && (p.canClean || moved);
     final size = MediaQuery.sizeOf(context);
     return Dialog(
       key: const ValueKey('merge-plan'),
@@ -224,8 +267,9 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
                 const LinearProgressIndicator()
               else ...[
                 Text(
-                  'Passo 1: ${plural(p.unique.length, 'arquivo único', 'arquivos únicos')} '
+                  'Passo 1: ${plural(p.uniqueCount, 'arquivo único', 'arquivos únicos')} '
                   '(${formatBytes(p.uniqueBytes)}) vão para "${_folder(p.into)}"'
+                  '${p.unique.length > p.uniqueCount ? ', com ${plural(p.unique.length - p.uniqueCount, 'acompanhante', 'acompanhantes')} (.xmp, .aae…)' : ''}'
                   '${p.renamedForConflict > 0 ? ' (${p.renamedForConflict} com sufixo, por nome igual)' : ''}.',
                   key: const ValueKey('merge-unique-summary'),
                   style: theme.textTheme.titleMedium,
@@ -237,6 +281,7 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
                 ),
                 if (p.otherFiles > 0)
                   Text('${plural(p.otherFiles, 'arquivo', 'arquivos')} que não é foto nem vídeo fica onde está.'),
+                for (final k in p.kept) Text(k, style: TextStyle(color: colors.attention)),
                 if (p.blocker != null)
                   Text(
                     p.blocker!,
@@ -255,7 +300,8 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
                             '${m.srcRelPath.replaceAll('/', r'\')}  →  ${m.dstRelPath.replaceAll('/', r'\')}',
                           ),
                           subtitle: Text(
-                            'único · ${formatBytes(m.size)}${m.renamedForConflict ? ' · ganha sufixo' : ''}',
+                            '${m.sidecarOf == null ? 'único' : 'acompanha a foto acima'} · ${formatBytes(m.size)}'
+                            '${m.renamedForConflict ? ' · ganha sufixo' : ''}',
                           ),
                         ),
                       for (final r in p.repeated)
@@ -271,7 +317,27 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
                   ),
                 ),
               ],
+              if (_starting && _checked != null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Conferindo pelo conteúdo antes de mover: ${_checked!.$1} de ${_checked!.$2}…',
+                        key: const ValueKey('merge-checking'),
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey('merge-move-cancel'),
+                      onPressed: () {
+                        if (_stop?.isCompleted == false) _stop!.complete();
+                      },
+                      child: const Text('Cancelar'),
+                    ),
+                  ],
+                ),
               for (final c in _changed) Text(c, style: TextStyle(color: colors.attention)),
+              if (p != null && !step2 && p.blocker == null && op == null && p.cleanWaiting != null)
+                Text(p.cleanWaiting!, key: const ValueKey('merge-clean-waiting')),
               if (op != null)
                 Text(
                   op.isOpen
@@ -297,7 +363,7 @@ class _MergePlanDialogState extends ConsumerState<MergePlanDialog> {
                     onPressed: p == null || !p.canMove || _moveOp != null || _starting ? null : _move,
                     icon: const Icon(Icons.drive_file_move_outline),
                     label: Text(
-                      '1. Mover ${p == null ? '' : plural(p.unique.length, 'arquivo único', 'arquivos únicos')}…',
+                      '1. Mover ${p == null ? '' : plural(p.uniqueCount, 'arquivo único', 'arquivos únicos')}…',
                     ),
                   ),
                   FilledButton.tonalIcon(
@@ -340,20 +406,38 @@ class _MergeCleanupDialogState extends ConsumerState<MergeCleanupDialog> {
   final Set<int> _picked = {};
   DedupePreview? _preview;
   String? _started;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    ref.read(mergeBackendProvider)!.plan(widget.source.id, from: widget.from, into: widget.into).then((p) {
-      if (mounted) setState(() => _plan = p);
-    });
+    ref
+        .read(mergeBackendProvider)!
+        .plan(widget.source.id, from: widget.from, into: widget.into)
+        .then(
+          (p) {
+            if (mounted) setState(() => _plan = p);
+          },
+          onError: (Object e) {
+            if (mounted) setState(() => _error = 'Não foi possível montar a lista: ${_reason(e)}');
+          },
+        );
   }
 
   Future<void> _makePreview() async {
-    final pv = await ref
-        .read(mergeBackendProvider)!
-        .cleanupPreview(widget.source.id, from: widget.from, into: widget.into, instanceIds: _picked);
-    if (mounted) setState(() => _preview = pv);
+    try {
+      final pv = await ref
+          .read(mergeBackendProvider)!
+          .cleanupPreview(widget.source.id, from: widget.from, into: widget.into, instanceIds: {..._picked});
+      if (mounted) {
+        setState(() {
+          _preview = pv;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Não foi possível montar a prévia: ${_reason(e)}');
+    }
   }
 
   Future<void> _start() async {
@@ -378,8 +462,18 @@ class _MergeCleanupDialogState extends ConsumerState<MergeCleanupDialog> {
       ),
     );
     if (ok != true || !mounted) return;
-    final id = await ref.read(mergeBackendProvider)!.startCleanup(pv);
-    if (mounted) setState(() => _started = id);
+    try {
+      final id = await ref.read(mergeBackendProvider)!.startCleanup(pv);
+      if (mounted) setState(() => _started = id);
+    } catch (e) {
+      // Ex.: um escaneamento ou outra limpeza começou depois da prévia.
+      if (mounted) {
+        setState(() {
+          _preview = null;
+          _error = 'Nada foi para a Lixeira: ${_reason(e)} Veja a prévia de novo.';
+        });
+      }
+    }
   }
 
   @override
@@ -394,7 +488,9 @@ class _MergeCleanupDialogState extends ConsumerState<MergeCleanupDialog> {
         width: 760,
         height: 460,
         child: p == null
-            ? const LinearProgressIndicator()
+            ? (_error == null
+                  ? const LinearProgressIndicator()
+                  : Text(_error!, key: const ValueKey('merge-clean-error')))
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -448,6 +544,12 @@ class _MergeCleanupDialogState extends ConsumerState<MergeCleanupDialog> {
                       key: const ValueKey('merge-clean-preview'),
                       style: TextStyle(color: pv.blocker == null ? null : colors.single),
                     ),
+                  if (_error != null)
+                    Text(
+                      _error!,
+                      key: const ValueKey('merge-clean-error'),
+                      style: TextStyle(color: colors.single),
+                    ),
                   if (_started != null)
                     const Text(
                       'Limpeza começou: acompanhe em Tarefas (lá está o relatório do que saiu e de qual cópia ficou).',
@@ -472,3 +574,6 @@ class _MergeCleanupDialogState extends ConsumerState<MergeCleanupDialog> {
     );
   }
 }
+
+/// O motivo de uma falha, sem o nome da classe ("Bad state: …").
+String _reason(Object e) => e is StateError ? e.message : '$e';

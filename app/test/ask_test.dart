@@ -64,6 +64,11 @@ void main() {
       ('como adicionar um pendrive?', 'adicionar'),
       ('trazer as fotos do Google', 'google'),
       ('arquivo possivelmente corrompido', 'corrompido'),
+      // Fase 10.6: pastas quase iguais não passam na frente do Limpar repetidos.
+      ('tenho duas pastas quase iguais', 'pastas-parecidas'),
+      ('como juntar duas pastas?', 'pastas-parecidas'),
+      ('a mesma pasta copiada duas vezes no HD', 'pastas-parecidas'),
+      ('mesclar pastas do pendrive', 'pastas-parecidas'),
     ]) {
       expect(searchAnswers(q).first.id, id, reason: q);
     }

@@ -200,8 +200,9 @@ class _ReorgOperationCardState extends ConsumerState<ReorgOperationCard> {
     );
   }
 
-  static String _templateLabel(String pattern) =>
-      FolderTemplate.byPattern(pattern)?.label.split(' (').first ?? 'modelo "$pattern"';
+  static String _templateLabel(String pattern) => pattern == FolderMergeService.mergeTemplate
+      ? 'juntar pastas (passo 1: os arquivos únicos)'
+      : FolderTemplate.byPattern(pattern)?.label.split(' (').first ?? 'modelo "$pattern"';
 
   Future<void> _undo(BuildContext context, OperationView o) async {
     final backend = ref.read(backendProvider);
