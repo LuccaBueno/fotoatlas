@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import '../support/cli_build.dart';
 import '../support/temp.dart';
 
 List<int> bytes(int seed, int length) => List.generate(length, (i) => (i * 11 + seed * 37 + (i >> 8)) & 0xff);
@@ -27,24 +28,16 @@ Map<String, String> snapshot(Directory dir) => {
 /// restauração passa pela cópia segura, e matar o processo no meio da
 /// verificação não muda nenhum arquivo nem duplica resultados.
 void main() {
-  late Directory buildDir;
+  Directory? buildDir;
   late String cli;
   final when = DateTime.utc(2024, 5, 1, 10);
 
   setUpAll(() async {
-    buildDir = await Directory.systemTemp.createTemp('fotoatlas_cli_verify_build_');
-    final r = await Process.run(Platform.resolvedExecutable, [
-      'build',
-      'cli',
-      '-t',
-      'bin/fotoatlas_cli.dart',
-      '-o',
-      buildDir.path,
-    ]);
-    expect(r.exitCode, 0, reason: '${r.stdout}\n${r.stderr}');
-    cli = p.join(buildDir.path, 'bundle', 'bin', 'fotoatlas_cli.exe');
+    (cli, buildDir) = await testCli('fotoatlas_cli_verify_build_');
   });
-  tearDownAll(() => deleteTestDir(buildDir));
+  tearDownAll(() async {
+    if (buildDir != null) await deleteTestDir(buildDir!);
+  });
 
   Future<ProcessResult> run(String home, List<String> args) =>
       Process.run(cli, ['--home', home, '--no-helper', ...args], stdoutEncoding: utf8, stderrEncoding: utf8);

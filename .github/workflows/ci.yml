@@ -76,6 +76,16 @@ jobs:
       - name: Core — análise
         working-directory: packages/fotoatlas_core
         run: dart analyze --fatal-infos
+      # A CLI dos testes de falha por kill é compilada uma vez, antes da suíte:
+      # 7 "dart build cli" junto com os outros testes deixavam o catálogo de
+      # outros testes mais de 30 s sem resposta (run 47930957848).
+      - name: Core — CLI compilada para os testes
+        working-directory: packages/fotoatlas_core
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'fotoatlas_test_cli'
+          dart build cli -t bin/fotoatlas_cli.dart -o $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "FOTOATLAS_TEST_CLI=$(Join-Path $out 'bundle\bin\fotoatlas_cli.exe')" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Core — testes (inclui falha por kill)
         working-directory: packages/fotoatlas_core
         env:

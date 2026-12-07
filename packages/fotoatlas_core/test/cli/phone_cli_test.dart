@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import '../support/cli_build.dart';
 import '../support/temp.dart';
 
 /// Celular ponta a ponta: CLI compilada + helper real (.NET) com celulares
@@ -21,7 +22,7 @@ void main() {
   final skip = helper == null && Platform.environment['CI'] == null
       ? 'helper não compilado (dotnet build em native/fotoatlas_helper)'
       : false;
-  late Directory buildDir;
+  Directory? buildDir;
   late String cli;
 
   setUpAll(() async {
@@ -29,21 +30,11 @@ void main() {
       if (Platform.environment['CI'] != null) fail('helper não encontrado na CI');
       return;
     }
-    buildDir = await Directory.systemTemp.createTemp('fotoatlas_cli_phone_build_');
-    final r = await Process.run(Platform.resolvedExecutable, [
-      'build',
-      'cli',
-      '-t',
-      'bin/fotoatlas_cli.dart',
-      '-o',
-      buildDir.path,
-    ]);
-    expect(r.exitCode, 0, reason: '${r.stdout}\n${r.stderr}');
-    cli = p.join(buildDir.path, 'bundle', 'bin', 'fotoatlas_cli.exe');
+    (cli, buildDir) = await testCli('fotoatlas_cli_phone_build_');
   });
   tearDownAll(() async {
-    if (helper == null) return;
-    await deleteTestDir(buildDir);
+    if (helper == null || buildDir == null) return;
+    await deleteTestDir(buildDir!);
   });
 
   Map<String, String> env(PhoneDemo demo, [Map<String, String> extra = const {}]) => {

@@ -21,11 +21,17 @@ Step 'Helper: build' 'native\fotoatlas_helper' { dotnet build -warnaserror }
 Step 'Helper: testes' 'native\fotoatlas_helper' { dotnet test --no-build }
 Step 'Fixtures' 'tools\fixtures' { dart pub get; dart analyze --fatal-infos; dart test }
 Step 'Core: análise' 'packages\fotoatlas_core' { dart pub get; dart analyze --fatal-infos }
+# A CLI dos testes de falha por kill é compilada uma vez, antes da suíte (compilar
+# dentro de cada teste, junto com os outros, travava o catálogo de outros testes).
+$cliDir = Join-Path ([IO.Path]::GetTempPath()) "fotoatlas_test_cli_$PID"
+Step 'Core: CLI para os testes' 'packages\fotoatlas_core' { dart build cli -t bin/fotoatlas_cli.dart -o $cliDir }
+$env:FOTOATLAS_TEST_CLI = Join-Path $cliDir 'bundle\bin\fotoatlas_cli.exe'
 if ($SkipSlow) {
     Step 'Core: testes (sem os lentos)' 'packages\fotoatlas_core' { dart test -x slow }
 } else {
     Step 'Core: testes' 'packages\fotoatlas_core' { dart test }
 }
+Remove-Item -LiteralPath $cliDir -Recurse -Force -ErrorAction SilentlyContinue
 Step 'App: análise e testes' 'app' { flutter pub get; flutter analyze --fatal-infos; flutter test }
 
 Write-Host "`nTudo verde." -ForegroundColor Green

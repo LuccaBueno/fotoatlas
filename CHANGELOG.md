@@ -27,6 +27,7 @@ Fase 10, etapa 6 (a última da fase). Traz tudo da `1.4.0-beta.5`. Sem mudança 
 - Core: pares achados, prévia (únicos, repetidos, sufixo, não conferidos bloqueiam, celular recusado), arquivo mudado entre a prévia e o passo 1, Limpar repetidos restrito à pasta que sai.
 - Queda de energia: a CLI é morta em 4 pontos de cada passo; recuperação repetida 3 vezes e retomada, sem perder nem duplicar arquivo.
 - Roteiro da Fase 10, item f, automático com capturas (`app\integration_test\roteiro_fase10f.dart`).
+- A CLI dos testes de falha por kill passa a ser compilada **uma vez, antes** da suíte (CI e `tools\scripts\test-all.ps1`, pela variável `FOTOATLAS_TEST_CLI`). Com o 7º arquivo compilando a CLI junto com os outros testes, testes que abriam o catálogo ficavam mais de 30 s sem resposta (CI e localmente).
 ## [1.4.0-beta.5] — 2026-12-06 (pré-lançamento)
 
 Fase 10, etapa 5. Traz tudo da `1.4.0-beta.4`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item e de `docs\roteiro-teste-fase-10.md`.

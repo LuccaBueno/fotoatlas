@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import '../support/cli_build.dart';
 import '../support/temp.dart';
 
 List<int> bytes(int seed, int length) => List.generate(length, (i) => (i * 7 + seed * 131 + (i >> 9)) & 0xff);
@@ -27,23 +28,15 @@ Map<String, String> tree(Directory dir) => {
 /// nada. Por fim a cópia continua e termina sem perda, sem sobrescrita e com a
 /// origem intacta.
 void main() {
-  late Directory buildDir;
+  Directory? buildDir;
   late String cli;
 
   setUpAll(() async {
-    buildDir = await Directory.systemTemp.createTemp('fotoatlas_cli_copy_build_');
-    final r = await Process.run(Platform.resolvedExecutable, [
-      'build',
-      'cli',
-      '-t',
-      'bin/fotoatlas_cli.dart',
-      '-o',
-      buildDir.path,
-    ]);
-    expect(r.exitCode, 0, reason: '${r.stdout}\n${r.stderr}');
-    cli = p.join(buildDir.path, 'bundle', 'bin', 'fotoatlas_cli.exe');
+    (cli, buildDir) = await testCli('fotoatlas_cli_copy_build_');
   });
-  tearDownAll(() => deleteTestDir(buildDir));
+  tearDownAll(() async {
+    if (buildDir != null) await deleteTestDir(buildDir!);
+  });
 
   Future<ProcessResult> run(String home, List<String> args, {Map<String, String>? env}) async {
     final r = await Process.run(

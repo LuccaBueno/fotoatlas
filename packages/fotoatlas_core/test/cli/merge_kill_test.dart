@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import '../support/cli_build.dart';
 import '../support/temp.dart';
 
 List<int> bytes(int seed, int length) => List.generate(length, (i) => (i * 11 + seed * 137 + (i >> 8)) & 0xff);
@@ -28,23 +29,15 @@ Map<String, String> files(Directory dir) => {
 /// colateral; depois a operação continua e termina sem perder nem duplicar
 /// arquivo, e a cópia que fica nunca sai.
 void main() {
-  late Directory buildDir;
+  Directory? buildDir;
   late String cli;
 
   setUpAll(() async {
-    buildDir = await Directory.systemTemp.createTemp('fotoatlas_cli_merge_build_');
-    final r = await Process.run(Platform.resolvedExecutable, [
-      'build',
-      'cli',
-      '-t',
-      'bin/fotoatlas_cli.dart',
-      '-o',
-      buildDir.path,
-    ]);
-    expect(r.exitCode, 0, reason: '${r.stdout}\n${r.stderr}');
-    cli = p.join(buildDir.path, 'bundle', 'bin', 'fotoatlas_cli.exe');
+    (cli, buildDir) = await testCli('fotoatlas_cli_merge_build_');
   });
-  tearDownAll(() => deleteTestDir(buildDir));
+  tearDownAll(() async {
+    if (buildDir != null) await deleteTestDir(buildDir!);
+  });
 
   List<String> base(String home, String bin) => ['--home', home, '--no-helper', '--test-recycle-dir', bin];
 
