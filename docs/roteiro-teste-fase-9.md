@@ -23,9 +23,9 @@ Comandos para o Windows PowerShell, com caminhos completos. Tudo usa **dados de 
 
 ## Antes de começar
 
-**Sobre o catálogo de verdade.** O FotoAtlas instalado (1.2.1 ou 1.2.2) usa o catálogo em `C:\Users\Lucca-PC\AppData\Roaming\FotoAtlas`. As versões 1.3.0-beta acrescentam tabelas ao catálogo; um catálogo aberto por uma beta **não abre mais na 1.2.x** (ela recusa catálogo mais novo, sem modificá-lo). Antes de mudar, o FotoAtlas guarda uma cópia conferida em `C:\Users\Lucca-PC\AppData\Roaming\FotoAtlas\backups\pre-migracao-v7-<data>.db` (ou `v8`, conforme a versão de onde vem). Por isso, este roteiro testa tudo com o catálogo da demonstração e **nunca** abre uma beta com o catálogo de verdade.
+**Sobre o catálogo de verdade.** O FotoAtlas instalado (1.2.1 ou 1.2.2) usa o catálogo em `%USERPROFILE%\AppData\Roaming\FotoAtlas`. As versões 1.3.0-beta acrescentam tabelas ao catálogo; um catálogo aberto por uma beta **não abre mais na 1.2.x** (ela recusa catálogo mais novo, sem modificá-lo). Antes de mudar, o FotoAtlas guarda uma cópia conferida em `%USERPROFILE%\AppData\Roaming\FotoAtlas\backups\pre-migracao-v7-<data>.db` (ou `v8`, conforme a versão de onde vem). Por isso, este roteiro testa tudo com o catálogo da demonstração e **nunca** abre uma beta com o catálogo de verdade.
 
-**Pasta da demonstração:** `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente`. Para começar do zero, com o FotoAtlas fechado:
+**Pasta da demonstração:** `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente`. Para começar do zero, com o FotoAtlas fechado:
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\clean-temp.ps1
 ```
@@ -53,29 +53,29 @@ Start-Process 'https://github.com/LuccaBueno/fotoatlas/releases'
 ```
 Cada `v1.3.0-beta.N` aparece com a etiqueta **Pre-release**, com o instalador `FotoAtlas-1.3.0-beta.N-instalador.exe` e o `.sha256`. A "Latest" continua sendo a estável mais nova (`v1.2.1`, ou `v1.2.2` depois de publicada).
 
-**0.3. O instalador da beta, sem tocar no catálogo de verdade** (opcional; troca o FotoAtlas instalado pela beta — no fim deste passo você reinstala a 1.2.1). Baixe o instalador e o `.sha256` da beta mais nova para `C:\Users\Lucca-PC\Downloads` e confira:
+**0.3. O instalador da beta, sem tocar no catálogo de verdade** (opcional; troca o FotoAtlas instalado pela beta — no fim deste passo você reinstala a 1.2.1). Baixe o instalador e o `.sha256` da beta mais nova para `%USERPROFILE%\Downloads` e confira:
 ```powershell
-$beta = 'C:\Users\Lucca-PC\Downloads\FotoAtlas-1.3.0-beta.1-instalador.exe'
+$beta = "$env:USERPROFILE\Downloads\FotoAtlas-1.3.0-beta.1-instalador.exe"
 (Get-FileHash -LiteralPath $beta -Algorithm SHA256).Hash.ToLower()
 Get-Content -LiteralPath "$beta.sha256"
 ```
 Os dois códigos devem ser iguais. Instale **sem abrir o app no fim** (desmarque "Abrir o FotoAtlas" na última tela) e abra a beta com o catálogo da demonstração:
 ```powershell
-& 'C:\Users\Lucca-PC\Downloads\FotoAtlas-1.3.0-beta.1-instalador.exe'
-$env:FOTOATLAS_HOME = 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\catalogo'
+& "$env:USERPROFILE\Downloads\FotoAtlas-1.3.0-beta.1-instalador.exe"
+$env:FOTOATLAS_HOME = "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\catalogo"
 $env:FOTOATLAS_DEMO = 'persistente'
-& 'C:\Users\Lucca-PC\AppData\Local\Programs\FotoAtlas\fotoatlas.exe'
+& "$env:USERPROFILE\AppData\Local\Programs\FotoAtlas\fotoatlas.exe"
 ```
 Em **Configurações › Sobre o FotoAtlas** deve aparecer "Versão 1.3.0-beta.1 (pré-lançamento)". Em **Atualizações › Procurar atualização agora**, a resposta explica que você está num pré-lançamento e que só versões estáveis são oferecidas (a mais nova publicada é a 1.2.1). Feche o FotoAtlas e **feche esta janela do PowerShell** (as variáveis valem só nela).
 
-Para voltar à 1.2.1, baixe `FotoAtlas-1.2.1-instalador.exe` da página da release `v1.2.1` para `C:\Users\Lucca-PC\Downloads` e instale por cima:
+Para voltar à 1.2.1, baixe `FotoAtlas-1.2.1-instalador.exe` da página da release `v1.2.1` para `%USERPROFILE%\Downloads` e instale por cima:
 ```powershell
-& 'C:\Users\Lucca-PC\Downloads\FotoAtlas-1.2.1-instalador.exe'
+& "$env:USERPROFILE\Downloads\FotoAtlas-1.2.1-instalador.exe"
 ```
 
 ## a. Fotos parecidas (1.3.0-beta.1)
 
-A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos parecidas` é gerada sozinha na primeira abertura com `-DemoPersistente`. Ela tem 11 fotos sintéticas (desenhos de céu e formas coloridas, nada de fotos reais):
+A pasta de demonstração `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos parecidas` é gerada sozinha na primeira abertura com `-DemoPersistente`. Ela tem 11 fotos sintéticas (desenhos de céu e formas coloridas, nada de fotos reais):
 
 | Pasta | Fotos | O que são |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 | `Viagem` | `IMG_0301.jpg`, `IMG_0301_recorte.jpg` | original e cortada nas bordas |
 | `Viagem` | `IMG_0302.jpg`, `IMG_0303.jpg`, `tela_preta.jpg` | fotos sozinhas e uma tela preta (nunca devem aparecer) |
 
-**a.1. Abrir e cadastrar.** Abra a demonstração (comando em "Antes de começar"). Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, escolha `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos parecidas` e clique em **Escanear › Tudo**. Espere a conferência terminar (Início).
+**a.1. Abrir e cadastrar.** Abra a demonstração (comando em "Antes de começar"). Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, escolha `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos parecidas` e clique em **Escanear › Tudo**. Espere a conferência terminar (Início).
 
 **a.2. A tela nova.** Clique em **Parecidas** no menu lateral. O cartão do topo mostra "Analisando as fotos…" e depois "11 de 11 fotos analisadas". Se aparecer "Esperando outras tarefas terminarem", é normal: a análise espera a conferência e a leitura das datas.
 
@@ -107,7 +107,7 @@ Embaixo dos botões, uma linha explica a opção escolhida, com um exemplo. As f
 
 **a.8. Nada foi alterado.** Com o FotoAtlas aberto ou fechado, confira que a pasta continua com as mesmas 11 fotos, com as datas de modificação de julho de 2024:
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos parecidas' -Recurse -File | Select-Object Name, Length, LastWriteTime | Format-Table -AutoSize
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos parecidas" -Recurse -File | Select-Object Name, Length, LastWriteTime | Format-Table -AutoSize
 ```
 (Numa pasta gerada antes da `1.3.0-beta.9`, `tela_preta.jpg` tem a data do dia em que a pasta foi gerada; veja o fim do item i.)
 
@@ -121,7 +121,7 @@ Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_
 
 Agrupar é **só visual, no catálogo**: nenhum arquivo muda. Copiar e reorganizar um item agrupado levam todos os arquivos dele juntos (a prévia mostra); a conferência, a comparação, o backup e a verificação continuam arquivo por arquivo.
 
-A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos agrupadas` é gerada sozinha na primeira abertura com `-DemoPersistente` (se você já abriu a demonstração antes desta versão, ela é criada na próxima abertura). As fotos são sintéticas, e o "RAW" é simulado (um arquivo `.DNG` com o conteúdo de um JPEG):
+A pasta de demonstração `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos agrupadas` é gerada sozinha na primeira abertura com `-DemoPersistente` (se você já abriu a demonstração antes desta versão, ela é criada na próxima abertura). As fotos são sintéticas, e o "RAW" é simulado (um arquivo `.DNG` com o conteúdo de um JPEG):
 
 | Pasta | Arquivos | O que deve acontecer |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 | `iPhone` | `IMG_2002.JPG` + `IMG_2002.MOV` (vídeo de 1 min) | dois itens separados (vídeo longo não é Live Photo) |
 | `iPhone` | `IMG_3001.JPG` | sozinha |
 
-**b.1. Cadastrar.** Abra a demonstração (comando em "Antes de começar", com `v1.3.0-beta.2`). Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, escolha `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos agrupadas` e clique em **Escanear › Tudo**. Espere a conferência e a leitura das datas terminarem (Início).
+**b.1. Cadastrar.** Abra a demonstração (comando em "Antes de começar", com `v1.3.0-beta.2`). Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, escolha `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos agrupadas` e clique em **Escanear › Tudo**. Espere a conferência e a leitura das datas terminarem (Início).
 
 **b.2. Um item só.** Abra a **Biblioteca** e filtre pelo dispositivo "Fotos agrupadas". Devem aparecer **6 itens** (não 9): os dois JPEG da câmera com o selo **RAW+JPEG**, o `IMG_2001.JPG` com o selo **Live**, e sozinhos o `IMG_2002.JPG`, o vídeo `IMG_2002.MOV` e o `IMG_3001.JPG`. Passe o mouse sobre um selo: aparece "Foto e RAW tirados juntos (2 arquivos). Copiar ou reorganizar leva todos juntos."
 
@@ -141,11 +141,11 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 
 **b.5. Copiar leva o grupo.** Crie uma pasta vazia para ser o destino:
 ```powershell
-New-Item -ItemType Directory -Path 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas'
+New-Item -ItemType Directory -Path "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas"
 ```
 Cadastre-a como pasta (**Dispositivos › Adicionar dispositivo › Escolher uma pasta…**) e escaneie. Na Biblioteca, marque **só** o `IMG_1001.JPG` e o `IMG_2001.JPG` e clique em **Copiar para…**, com destino "Destino agrupadas". A prévia diz "Vai copiar 4 arquivos" e "2 arquivos vão junto com a foto de que fazem parte (RAW ou vídeo da Live Photo), para a mesma pasta. Nenhum deles estava marcado." Confirme e espere terminar em **Tarefas**. Confira que os 4 arquivos estão lado a lado:
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas' -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas" -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize
 ```
 
 **b.6. Reorganizar leva o grupo.** Em **Dispositivos**, no cartão "Fotos agrupadas", abra **Reorganizar…** com qualquer modelo por data. A prévia mostra "3 arquivos RAW ou vídeos de Live Photo vão junto com a foto de que fazem parte, para a mesma pasta e com o mesmo nome", e na árvore "depois" cada `.DNG`/`.MOV` está na mesma pasta do seu `.JPG`. Pode **Cancelar** (ou reorganizar e depois usar **Desfazer** em **Tarefas**).
@@ -156,7 +156,7 @@ Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_
 
 **b.9. Nada foi alterado.** A pasta "Fotos agrupadas" continua com os mesmos 9 arquivos, com as datas de junho de 2024 (se você não reorganizou no b.6):
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos agrupadas' -Recurse -File | Select-Object Name, Length, LastWriteTime | Format-Table -AutoSize
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Fotos agrupadas" -Recurse -File | Select-Object Name, Length, LastWriteTime | Format-Table -AutoSize
 ```
 
 **Limitações conhecidas:** só agrupa arquivos da mesma pasta. A Live Photo é reconhecida pelo identificador da Apple (fotos e vídeos de iPhone de verdade) ou pelo mesmo nome com um vídeo de até 5 s. Verificar um item agrupado pela Biblioteca verifica só a foto principal; a verificação do disco inteiro lê todos os arquivos.
@@ -165,7 +165,7 @@ Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_
 
 Os `.json` do Takeout dão a data e o local de cada foto. O FotoAtlas lê esses `.json` **só para o catálogo**: nenhuma foto é alterada e nada é gravado dentro dos arquivos. Foto ou vídeo numa pasta do Takeout **sem o seu `.json`** aparece como **hora a confirmar**. Os zips do Takeout **só são lidos**: o FotoAtlas extrai o conteúdo para uma pasta pela cópia segura (prévia, conferência, nada sobrescrito) e nunca apaga os zips.
 
-A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout` é gerada sozinha com `-DemoPersistente`. As fotos são sintéticas e **não têm data no EXIF**: a data vem só do `.json`.
+A pasta de demonstração `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout` é gerada sozinha com `-DemoPersistente`. As fotos são sintéticas e **não têm data no EXIF**: a data vem só do `.json`.
 
 | Onde | Arquivos | O que deve acontecer |
 | --- | --- | --- |
@@ -176,7 +176,7 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 | | `metadados.json` | do álbum: ignorado |
 | `Zips` | `takeout-20240101T000000Z-001.zip` e `-002.zip` | álbum "Aniversário": 2 fotos, com os `.json` divididos entre os dois zips |
 
-**c.1. Takeout em pasta.** Abra a demonstração (comando em "Antes de começar", com `v1.3.0-beta.3`). Cadastre a pasta `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout\Pasta` (**Dispositivos › Adicionar dispositivo › Escolher uma pasta…**) e escaneie. Espere a conferência e a leitura das datas terminarem.
+**c.1. Takeout em pasta.** Abra a demonstração (comando em "Antes de começar", com `v1.3.0-beta.3`). Cadastre a pasta `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout\Pasta` (**Dispositivos › Adicionar dispositivo › Escolher uma pasta…**) e escaneie. Espere a conferência e a leitura das datas terminarem.
 
 **c.2. Datas e locais.** Na **Biblioteca**, filtre pelo dispositivo "Pasta". Confira as datas da tabela. Clique no `IMG_0001.jpg`: nos detalhes, "Hora provável · do Google Fotos (.json do Takeout)" e a **Localização** preenchida. Em **Detalhes** aparece a data do Google Fotos entre as candidatas.
 
@@ -184,26 +184,26 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 
 **c.4. Zips: prévia.** Crie uma pasta vazia para o destino e cadastre as duas (a dos zips e a do destino), escaneando cada uma:
 ```powershell
-New-Item -ItemType Directory -Path 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino Takeout'
+New-Item -ItemType Directory -Path "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Destino Takeout"
 ```
-`C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout\Zips` e `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino Takeout`. No cartão "Zips", em **Mais opções › Extrair zip do Google Takeout…**, aparecem os dois zips marcados. Escolha **Para onde: Destino Takeout** e clique em **Ver prévia**: "Vai extrair 4 arquivos (…): 2 fotos e vídeos, 2 .json com datas e locais." e "Os zips só são lidos…". Clique em **Voltar** e em **Cancelar** uma vez para ver que nada acontece; depois repita e clique em **Extrair**.
+`%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout\Zips` e `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Destino Takeout`. No cartão "Zips", em **Mais opções › Extrair zip do Google Takeout…**, aparecem os dois zips marcados. Escolha **Para onde: Destino Takeout** e clique em **Ver prévia**: "Vai extrair 4 arquivos (…): 2 fotos e vídeos, 2 .json com datas e locais." e "Os zips só são lidos…". Clique em **Voltar** e em **Cancelar** uma vez para ver que nada acontece; depois repita e clique em **Extrair**.
 
 **c.5. Zips: extração.** Em **Tarefas**, a extração termina com 4 arquivos. Confira a pasta criada:
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino Takeout' -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Destino Takeout" -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize
 ```
 Ela tem `Google Fotos (Takeout)\Google Fotos\Aniversário\` com `IMG_0101.jpg`, `IMG_0102.jpg` e os dois `.json`. Na **Biblioteca**, as duas fotos aparecem em 09/03/2024, às 18:15 e 18:40 (o `.json` da segunda estava no outro zip).
 
 **c.6. Os zips não mudaram.** Rode antes do c.5 e de novo depois; os dois resultados devem ser iguais:
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout\Zips' -File | ForEach-Object { '{0} {1} {2}' -f $_.Name, $_.LastWriteTime, (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout\Zips" -File | ForEach-Object { '{0} {1} {2}' -f $_.Name, $_.LastWriteTime, (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
 ```
 
 **c.7. Extrair de novo não sobrescreve.** Repita **Extrair zip do Google Takeout…** para o mesmo destino: a prévia avisa que os 4 nomes já existem e que eles ganham `_1`. Pode cancelar.
 
 **c.8. Nenhuma foto mudou.** As fotos de "Pasta" continuam sem data no EXIF (o FotoAtlas não grava nada nelas). Com o ExifTool baixado pelo projeto:
 ```powershell
-& 'C:\dev\fotoatlas\third_party\bin\exiftool\exiftool.exe' -DateTimeOriginal -GPSPosition 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout\Pasta\Takeout\Google Fotos\Viagem 2023\IMG_0001.jpg'
+& 'C:\dev\fotoatlas\third_party\bin\exiftool\exiftool.exe' -DateTimeOriginal -GPSPosition "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Google Takeout\Pasta\Takeout\Google Fotos\Viagem 2023\IMG_0001.jpg"
 ```
 Não aparece nenhuma das duas informações.
 
@@ -213,7 +213,7 @@ Não aparece nenhuma das duas informações.
 
 Na **Biblioteca › Mapa**, as fotos e os vídeos com local aparecem no mapa, agrupados pela proximidade. O mapa **funciona sem internet**, com os contornos de países e estados que vêm com o FotoAtlas (Natural Earth). **Nenhum local sai do computador** a menos que você ligue o mapa online (OpenStreetMap) em **Configurações › Mapa**, e ligar pede confirmação mostrando exatamente o que é enviado.
 
-A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Viagens (mapa)` é gerada sozinha com `-DemoPersistente`. As fotos são sintéticas, com local gravado no EXIF:
+A pasta de demonstração `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Viagens (mapa)` é gerada sozinha com `-DemoPersistente`. As fotos são sintéticas, com local gravado no EXIF:
 
 | Pasta | Fotos | Onde |
 | --- | --- | --- |
@@ -224,7 +224,7 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 | `Fiji` | 2 | uma de cada lado da linha de data (179° L e 179° O) |
 | `Sem local` | 2 | sem GPS: não aparecem no mapa |
 
-**d.1. Cadastrar.** Abra a demonstração (comando em "Antes de começar", com `v1.3.0-beta.4`). Cadastre a pasta `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Viagens (mapa)` (**Dispositivos › Adicionar dispositivo › Escolher uma pasta…**) e escaneie. Espere a conferência e a leitura das datas terminarem.
+**d.1. Cadastrar.** Abra a demonstração (comando em "Antes de começar", com `v1.3.0-beta.4`). Cadastre a pasta `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Viagens (mapa)` (**Dispositivos › Adicionar dispositivo › Escolher uma pasta…**) e escaneie. Espere a conferência e a leitura das datas terminarem.
 
 **d.2. O mapa sem internet.** Na **Biblioteca**, filtre pelo dispositivo "Viagens (mapa)" e clique em **Mapa** (ao lado de Lista). Em cima: "10 fotos e vídeos com local · 2 sem local (não aparecem)". Embaixo, à direita: "Mapa sem internet: contornos de países e estados (Natural Earth)…". Aparecem os contornos dos países, com bolinhas: uma com **5** no Brasil (ou, conforme o tamanho da janela, **3** no Rio e **2** em São Paulo), uma com **2** em Lisboa, uma em Tóquio e uma com **2** em Fiji, na ponta direita do mapa (as duas fotos ficam uma de cada lado da linha de data e viram um grupo só). O mundo aparece **uma vez só**, ocupando a largura do mapa, sem passar por cima do menu nem dos filtros.
 
@@ -242,7 +242,7 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 
 **d.9. Nenhuma foto mudou.** O FotoAtlas só lê o local das fotos. Com o ExifTool baixado pelo projeto, a posição continua igual à que foi gerada:
 ```powershell
-& 'C:\dev\fotoatlas\third_party\bin\exiftool\exiftool.exe' -GPSPosition -n 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Viagens (mapa)\Rio\IMG_4001.JPG'
+& 'C:\dev\fotoatlas\third_party\bin\exiftool\exiftool.exe' -GPSPosition -n "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Viagens (mapa)\Rio\IMG_4001.JPG"
 ```
 Deve mostrar `-22.9519 -43.2105`.
 
@@ -250,7 +250,7 @@ Deve mostrar `-22.9519 -43.2105`.
 
 ## e. Limpar repetidos e números clicáveis (1.3.0-beta.5)
 
-A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos` é gerada sozinha na primeira abertura com `-DemoPersistente`. Ela tem 8 fotos sintéticas (desenhos coloridos, nada de fotos reais), com 4 conteúdos diferentes:
+A pasta de demonstração `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos` é gerada sozinha na primeira abertura com `-DemoPersistente`. Ela tem 8 fotos sintéticas (desenhos coloridos, nada de fotos reais), com 4 conteúdos diferentes:
 
 | Conteúdo | Cópias | Onde |
 | --- | --- | --- |
@@ -261,7 +261,7 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 
 **Atenção:** este item **manda arquivos da demonstração para a Lixeira do Windows** de verdade (só da pasta acima). No fim, o passo e.12 mostra como restaurá-los ou esvaziá-los.
 
-**e.1. Abrir e cadastrar.** Abra a demonstração (comando em "Antes de começar", com `v1.3.0-beta.5`). Antes de mudar, o FotoAtlas guarda `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\catalogo\backups\pre-migracao-v10-<data>.db` (o catálogo passa para a versão 11). Cadastre a pasta `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos` (**Dispositivos › Adicionar dispositivo › Escolher uma pasta…**) e escaneie. Espere a conferência terminar.
+**e.1. Abrir e cadastrar.** Abra a demonstração (comando em "Antes de começar", com `v1.3.0-beta.5`). Antes de mudar, o FotoAtlas guarda `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\catalogo\backups\pre-migracao-v10-<data>.db` (o catálogo passa para a versão 11). Cadastre a pasta `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos` (**Dispositivos › Adicionar dispositivo › Escolher uma pasta…**) e escaneie. Espere a conferência terminar.
 
 **e.2. Números clicáveis no cartão.** No cartão "Repetidos" em **Dispositivos**, passe o mouse sobre "7 arquivos com cópia conferida": o cursor vira a mãozinha e aparece a dica **Ver estes arquivos**. Clique: abre a **Biblioteca** com o dispositivo "Repetidos" e o filtro **Situação: Tem cópia conferida** — aparecem 3 itens (Praia, Festa, Viagem; cada conteúdo uma vez). O **x** do filtro tira a situação. Volte a **Dispositivos** e clique em "1 arquivo sem backup (só em 1 lugar)": aparece só `IMG_0302.JPG`. Faça o mesmo no **Início** (os números do quadro "O que já tem backup…" e o "sem backup" de cada dispositivo): abrem a Biblioteca filtrada pela mesma situação (no quadro geral, de todos os dispositivos).
 
@@ -277,26 +277,26 @@ A pasta de demonstração `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_p
 
 **e.8. A prévia não remove nada.** Clique em **Revisar e enviar para a Lixeira…**. A janela lista os 4 arquivos (cada um com "Fica: …"), diz quantos e quanto espaço libera. O botão **Enviar 4 arquivos para a Lixeira** só liga depois de marcar **Entendi…**. Clique em **Voltar** e confira que os 8 arquivos continuam:
 ```powershell
-(Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos' -Recurse -File).Count
+(Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos" -Recurse -File).Count
 ```
 Deve mostrar `8`.
 
 **e.9. Arquivo alterado entre a prévia e a remoção.** Abra a prévia de novo (**Revisar e enviar para a Lixeira…**) e, **com ela aberta**, mude uma das cópias que sairiam, numa janela do PowerShell:
 ```powershell
-Add-Content -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos\Downloads\IMG_0101.JPG' -Value 'alterado'
+Add-Content -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos\Downloads\IMG_0101.JPG" -Value 'alterado'
 ```
 Volte ao FotoAtlas, marque **Entendi…** e clique em **Enviar 4 arquivos para a Lixeira**. Aparece "Limpeza iniciada…". Em **Tarefas**, o cartão "Limpeza de repetidos em "Repetidos"" termina com "Concluída, com grupos que ficaram como estavam": "2 arquivos foram para a Lixeira · 2 arquivos ficaram no lugar". Em **Ver os arquivos**, os dois da Praia dizem "Grupo pulado: "Downloads › IMG_0101.JPG" mudou desde a prévia. Nada deste grupo foi para a Lixeira agora."
 
 **e.10. O que foi para a Lixeira.** Confira na pasta (devem sobrar 6 arquivos: os 3 da Praia, as 2 organizadas da Festa e da Viagem e a única):
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos' -Recurse -File | Select-Object FullName
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Repetidos" -Recurse -File | Select-Object FullName
 ```
 E abra a Lixeira do Windows: estão lá `IMG_0201.JPG` (de `Backup antigo\Festa`) e `IMG_0301 - Cópia.JPG`.
 ```powershell
 Start-Process 'shell:RecycleBinFolder'
 ```
 
-**e.11. Relatório.** Em **Tarefas**, no cartão da limpeza, clique em **Exportar relatório (CSV)** e salve em `C:\Users\Lucca-PC\Downloads\fotoatlas-limpeza-repetidos.csv`. Abra no Excel: uma linha por arquivo, com grupo, situação ("foi para a Lixeira" ou "ficou (não removido)"), o arquivo, a **cópia que ficou**, tamanho, SHA-256 e motivo.
+**e.11. Relatório.** Em **Tarefas**, no cartão da limpeza, clique em **Exportar relatório (CSV)** e salve em `%USERPROFILE%\Downloads\fotoatlas-limpeza-repetidos.csv`. Abra no Excel: uma linha por arquivo, com grupo, situação ("foi para a Lixeira" ou "ficou (não removido)"), o arquivo, a **cópia que ficou**, tamanho, SHA-256 e motivo.
 
 **e.12. Depois de escanear de novo; restaurar.** Em **Dispositivos**, escaneie "Repetidos" de novo e espere a conferência. Em **Repetidos** sobra 1 grupo (a Praia, agora com 2 cópias: a organizada e a do WhatsApp; a de `Downloads` mudou e é única). Se quiser, limpe-o como antes. Para desfazer, na Lixeira do Windows selecione os arquivos e clique em **Restaurar** (voltam para as pastas de antes); um novo escaneamento os encontra de novo. Ou esvazie só estes arquivos da Lixeira.
 
@@ -316,17 +316,17 @@ powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\run-app.
 
 Se você já fez este item na beta.6 ou na beta.7, as fotos do Pixel já estão no "HD" e o passo 4 vai dizer isso; a "Câmera" ainda não. Para refazer tudo do zero, feche o FotoAtlas e rode `powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\clean-temp.ps1` (apaga só as pastas da demonstração) antes do comando acima.
 
-**f.1. Preparar o "HD".** Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, cadastre `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD` (não escaneie ainda). Se o Pixel ou a Câmera já estiverem cadastrados de testes anteriores, tudo bem.
+**f.1. Preparar o "HD".** Em **Dispositivos › Adicionar dispositivo › Escolher uma pasta…**, cadastre `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD` (não escaneie ainda). Se o Pixel ou a Câmera já estiverem cadastrados de testes anteriores, tudo bem.
 
 **f.2. O botão do Início.** No **Início**, logo abaixo do resumo, há o destaque **Fazer backup para um HD** ("…do celular, de uma pasta do PC, de outro HD, pendrive ou cartão…"). Clique. O assistente mostra à esquerda "Backup para um HD" e os 6 passos e, no alto, "Nada é apagado da origem nem do HD…".
 
 **f.3. Passo 1 — escolher as origens e o HD.** Em "De onde vêm as fotos" há três grupos: **Celulares**, **Unidades (HD, pendrive, cartão)** e **Pastas**, com **Escolher uma pasta…** no fim. As origens têm caixas de marcar (dá para marcar mais de uma); o HD de destino é um só.
 - Marque o "Pixel de Teste (simulado)" (se ainda não estiver cadastrado: "Celular · Conectado — vai ser cadastrado agora").
-- Clique em **Escolher uma pasta…** e escolha `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\Câmera`. Ela aparece marcada em "Pastas" ("vai ser cadastrada agora"; ou pelo nome, se já estava cadastrada).
+- Clique em **Escolher uma pasta…** e escolha `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\celular\Câmera`. Ela aparece marcada em "Pastas" ("vai ser cadastrada agora"; ou pelo nome, se já estava cadastrada).
 - Em **HD de destino**, escolha o "HD".
 - Nenhum aviso de celular ("desbloquear", "Transferência de arquivos") aparece nesta tela enquanto há celular conectado. Sem nenhum celular conectado, aparece só "Nenhum celular conectado." com o link **Como conectar um celular**.
 
-**f.4. A origem nunca no mesmo lugar do destino.** Ainda no passo 1, clique em **Escolher uma pasta…** e escolha `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular` (uma pasta **dentro** do HD de destino). Aparece em vermelho: "… fica dentro do HD de destino "HD". Um backup no mesmo HD não protege as fotos se o HD falhar…", e **Continuar** fica desligado. Desmarque essa pasta: o aviso some. Marque o próprio "HD" também como origem (se ele aparecer em "Pastas"): "… é o próprio HD de destino…". Desmarque. Deixe marcados só o Pixel e a Câmera e clique em **Continuar**.
+**f.4. A origem nunca no mesmo lugar do destino.** Ainda no passo 1, clique em **Escolher uma pasta…** e escolha `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular` (uma pasta **dentro** do HD de destino). Aparece em vermelho: "… fica dentro do HD de destino "HD". Um backup no mesmo HD não protege as fotos se o HD falhar…", e **Continuar** fica desligado. Desmarque essa pasta: o aviso some. Marque o próprio "HD" também como origem (se ele aparecer em "Pastas"): "… é o próprio HD de destino…". Desmarque. Deixe marcados só o Pixel e a Câmera e clique em **Continuar**.
 
 **f.5. Passo 2 — conhecer o HD inteiro.** Se o HD não foi escaneado por inteiro, aparece a explicação "Antes de copiar, preciso conhecer o HD "HD" inteiro. Senão posso copiar fotos que você já tem nele…" e o botão **Escanear "HD"**. Clique: o escaneamento e a conferência aparecem com o progresso; no fim, "está pronto". **Continuar**.
 
@@ -336,12 +336,12 @@ Se você já fez este item na beta.6 ou na beta.7, as fotos do Pixel já estão 
 
 **f.8. Passo 5 — onde guardar.** Uma pasta para cada origem, sugerida pelo nome dela: **Backup do celular** para o Pixel e **Backup do PC – Câmera** para a Câmera. A organização marcada é **Manter as pastas da origem (recomendado)**. Em "Como vai ficar no HD" há um desenho por origem ("De "Pixel de Teste":", "De "Câmera":"). Troque a pasta da Câmera para `Backup do celular`: aparece "Use uma pasta diferente para cada origem." e **Continuar** desliga. Volte para `Backup do PC – Câmera`. Troque para **Por ano e mês** e veja os desenhos mudarem; volte para **Manter as pastas da origem** e clique em **Continuar**.
 
-**f.9. Passo 6 — prévia e cópia.** "Vou copiar 6 fotos e vídeos (…) para o HD "HD":", com uma linha por origem ("Pixel de Teste" → "HD › Backup do celular": 3 arquivos; "Câmera" → "HD › Backup do PC – Câmera": 3 arquivos) e o espaço livre. Clique em **Copiar 6 arquivos**: o progresso aparece (dá para **Pausar a cópia** e **Continuar a cópia**). No fim: "Pronto: 6 arquivos copiados e conferidos." Há um **Exportar relatório de "…" (CSV)** para cada pasta (salve em `C:\Users\Lucca-PC\Downloads`, se quiser).
+**f.9. Passo 6 — prévia e cópia.** "Vou copiar 6 fotos e vídeos (…) para o HD "HD":", com uma linha por origem ("Pixel de Teste" → "HD › Backup do celular": 3 arquivos; "Câmera" → "HD › Backup do PC – Câmera": 3 arquivos) e o espaço livre. Clique em **Copiar 6 arquivos**: o progresso aparece (dá para **Pausar a cópia** e **Continuar a cópia**). No fim: "Pronto: 6 arquivos copiados e conferidos." Há um **Exportar relatório de "…" (CSV)** para cada pasta (salve em `%USERPROFILE%\Downloads`, se quiser).
 
 **f.10. Comparar de novo.** Clique em **Comparar de novo**: "Sim, 100%: tudo das 2 origens está no HD." Clique em **Terminar**: o Início volta a mostrar **Fazer backup para um HD**. Em **Tarefas**, aparecem duas cópias no histórico (uma por pasta). Confira os arquivos copiados e que nada saiu das origens:
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular', 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do PC – Câmera' -Recurse -File | Select-Object FullName
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\Câmera' -File | Select-Object Name
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular", "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do PC – Câmera" -Recurse -File | Select-Object FullName
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\celular\Câmera" -File | Select-Object Name
 ```
 O primeiro lista os arquivos copiados, nas mesmas pastas de cada origem; o segundo mostra que `IMG_0001.JPG`, `IMG_0002.JPG` e `IMG_0003.JPG` continuam na Câmera.
 
@@ -413,7 +413,7 @@ O que foi pedido no teste de dezembro da `1.3.0-beta.8`. Abra a demonstração c
 
 **i.6. Desfazer visível na comparação (Parecidas).** Siga o a.6: o aviso com **Desfazer** aparece por cima da comparação, e clicar nele traz a foto de volta para o grupo. Num grupo de 2 fotos, **Tirar do grupo** fecha a comparação e o aviso aparece na tela, também clicável. **Não são parecidas** dentro da comparação também fecha a comparação antes de mostrar o aviso.
 
-**i.7. Rodapé da seleção com fotos agrupadas.** Na Biblioteca, filtre pelo dispositivo "Fotos agrupadas" e marque **só** o `IMG_1001.JPG` (RAW+JPEG) e o `IMG_2001.JPG` (Live), como no b.5. O rodapé diz **"2 itens · … · 4 arquivos"** (antes: 2 arquivos) e mostra quantos desses 4 arquivos estão sem backup. Sem desmarcar, copie para uma pasta vazia (como no b.5, com outra pasta nova, por exemplo `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas 2`, cadastrada e escaneada) e espere terminar em **Tarefas**. Volte à Biblioteca: em alguns segundos o rodapé troca sozinho o "sem backup" por "com cópia conferida", igual às miniaturas.
+**i.7. Rodapé da seleção com fotos agrupadas.** Na Biblioteca, filtre pelo dispositivo "Fotos agrupadas" e marque **só** o `IMG_1001.JPG` (RAW+JPEG) e o `IMG_2001.JPG` (Live), como no b.5. O rodapé diz **"2 itens · … · 4 arquivos"** (antes: 2 arquivos) e mostra quantos desses 4 arquivos estão sem backup. Sem desmarcar, copie para uma pasta vazia (como no b.5, com outra pasta nova, por exemplo `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas 2`, cadastrada e escaneada) e espere terminar em **Tarefas**. Volte à Biblioteca: em alguns segundos o rodapé troca sozinho o "sem backup" por "com cópia conferida", igual às miniaturas.
 
 **i.8. Parecidas com nomes novos.** Siga o a.3: os botões **Mesma foto (cópias) · 1**, **Mesma cena · 3** e **Todas, até as duvidosas · 3**, e a linha de explicação com exemplo, que muda conforme a opção. No **?**, a ajuda usa os mesmos nomes (a.10). No **Pergunte ao FotoAtlas**, "o que é mesma cena?" traz "E fotos parecidas, mas não iguais?", que explica as três opções.
 
@@ -431,9 +431,9 @@ Get-ChildItem C:\dev\fotoatlas\app\build\capturas-roteiro
 ```
 Ficam para o teste manual: j.2, j.3 e j.10 inteiros, e os itens "Para você olhar" de j.1, j.4 e j.9.
 
-**j.1. Backup para uma "Pasta no HD" que não existe, em vários níveis.** No **Início**, clique em **Fazer backup para um HD**. No passo 1, marque a pasta "Viagens (mapa)" como origem e escolha o "HD" como destino. Siga até o passo 5 (escaneie o que for pedido). Em **Pasta no HD**, apague o texto e digite devagar `Trilhas\2025\Serra`: a linha de baixo muda **a cada tecla** ("as fotos vão para C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Trilhas\2025\Serra"). Com **Manter as pastas da origem**, o quadro "Como vai ficar no HD" mostra `Trilhas` › `2025` › `Serra`, cada uma com o ícone de pasta nova e "· pasta nova", e as pastas da origem **dentro** delas (antes apareciam direto na raiz do HD). **Continuar**: o passo 6 diz "… para C:\…\HD\Trilhas\2025\Serra" e lista "N pastas novas vão ser criadas (nada que já existe é mexido): …". Copie e espere "Pronto". Confira no disco:
+**j.1. Backup para uma "Pasta no HD" que não existe, em vários níveis.** No **Início**, clique em **Fazer backup para um HD**. No passo 1, marque a pasta "Viagens (mapa)" como origem e escolha o "HD" como destino. Siga até o passo 5 (escaneie o que for pedido). Em **Pasta no HD**, apague o texto e digite devagar `Trilhas\2025\Serra`: a linha de baixo muda **a cada tecla** ("as fotos vão para %USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Trilhas\2025\Serra"). Com **Manter as pastas da origem**, o quadro "Como vai ficar no HD" mostra `Trilhas` › `2025` › `Serra`, cada uma com o ícone de pasta nova e "· pasta nova", e as pastas da origem **dentro** delas (antes apareciam direto na raiz do HD). **Continuar**: o passo 6 diz "… para C:\…\HD\Trilhas\2025\Serra" e lista "N pastas novas vão ser criadas (nada que já existe é mexido): …". Copie e espere "Pronto". Confira no disco:
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Trilhas' -Recurse | Select-Object FullName
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Trilhas" -Recurse | Select-Object FullName
 ```
 Os arquivos estão em `Trilhas\2025\Serra\…`, nas mesmas pastas da prévia.
 
@@ -441,17 +441,17 @@ Os arquivos estão em `Trilhas\2025\Serra\…`, nas mesmas pastas da prévia.
 
 **j.2. "Copiar para…" e Comparar para uma pasta que não existe.** Na **Biblioteca**, filtre pelo dispositivo "Viagens (mapa)", marque duas fotos e clique em **Copiar para…**. Escolha o destino "Destino agrupadas" e, em **Pasta dentro do destino**, digite `Novas\2026\Viagem`. A prévia mostra "Para: C:\…\Destino agrupadas\Novas\2026\Viagem" e "3 pastas novas vão ser criadas: Novas, Novas\2026, Novas\2026\Viagem…" (mais as de mês, conforme "Como organizar"). Copie e espere "Concluída — tudo conferido" em **Tarefas**. Repita pelo **Comparar** ("Viagens (mapa)" no lado A, "Destino agrupadas" no B, **Copiar para B** com a pasta `Outra\Nova`). Confira:
 ```powershell
-Get-ChildItem -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas\Novas', 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas\Outra' -Recurse -File | Select-Object FullName
+Get-ChildItem -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas\Novas", "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Destino agrupadas\Outra" -Recurse -File | Select-Object FullName
 ```
 
 **j.3. "Desconectado" só quando é verdade, e Continuar responde.** Crie um destino novo com um **arquivo** no lugar da pasta de trabalho do FotoAtlas (simula um erro que não é desconexão):
 ```powershell
-New-Item -ItemType Directory -Path 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino bloqueado'
-New-Item -ItemType File -Path 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino bloqueado\.fotoatlas-tmp'
+New-Item -ItemType Directory -Path "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Destino bloqueado"
+New-Item -ItemType File -Path "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Destino bloqueado\.fotoatlas-tmp"
 ```
-Cadastre `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino bloqueado` em **Dispositivos** e escaneie. Na Biblioteca, marque uma foto e copie para "Destino bloqueado". Em **Tarefas**, a cópia fica **Pausada** com "O disco de destino está conectado, mas não foi possível criar a pasta de trabalho ".fotoatlas-tmp": já existe um arquivo com esse nome… (última tentativa: hh:mm:ss)" — **não** "desconectado". Clique em **Continuar**: aparece embaixo "Tentando continuar a cópia…" e depois "Tentei de novo às hh:mm:ss e não deu para continuar: …" (a hora muda a cada clique). Em **Detalhes**: "Nenhum arquivo deu erro, mas a cópia está parada: …". Agora apague o arquivo que bloqueia:
+Cadastre `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Destino bloqueado` em **Dispositivos** e escaneie. Na Biblioteca, marque uma foto e copie para "Destino bloqueado". Em **Tarefas**, a cópia fica **Pausada** com "O disco de destino está conectado, mas não foi possível criar a pasta de trabalho ".fotoatlas-tmp": já existe um arquivo com esse nome… (última tentativa: hh:mm:ss)" — **não** "desconectado". Clique em **Continuar**: aparece embaixo "Tentando continuar a cópia…" e depois "Tentei de novo às hh:mm:ss e não deu para continuar: …" (a hora muda a cada clique). Em **Detalhes**: "Nenhum arquivo deu erro, mas a cópia está parada: …". Agora apague o arquivo que bloqueia:
 ```powershell
-Remove-Item -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Destino bloqueado\.fotoatlas-tmp'
+Remove-Item -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Destino bloqueado\.fotoatlas-tmp"
 ```
 Clique em **Continuar**: "A cópia continuou (hh:mm:ss)." e a tarefa termina "Concluída — tudo conferido", com a foto copiada uma vez só.
 
@@ -475,7 +475,7 @@ Clique em **Continuar**: "A cópia continuou (hh:mm:ss)." e a tarefa termina "Co
 
 > **[automático]** Inteiro, até "Copiar 4 arquivos" com "Pular…" desmarcado (capturas `j8-*`).
 
-**j.9. Backup, passo 1, sem confusão.** No **Início › Fazer backup para um HD**: nenhuma origem vem marcada. Marque o "HD" em **Pastas** (como origem) e depois escolha o "HD" como **HD de destino**: ele **sai das origens** (desmarcado, apagado, com "é o destino" e "É o HD de destino: não pode ser origem do mesmo backup."), sem erro no rodapé. Escolha **Escolher uma pasta…** › `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular`: ela aparece desligada, com o motivo ("fica dentro do HD de destino…") nela mesma. Troque o destino para "Destino agrupadas": o "HD" e a pasta voltam a poder ser marcados (sem virem marcados). O disco do Windows: em **Dispositivos › Adicionar dispositivo**, cadastre a unidade `C:\` (**não escaneie**) e abra o assistente de novo: o `C:\` **não** aparece em "HD de destino" (há a linha "O disco do Windows (C:) não aparece como destino…") e, em "Unidades", traz o aviso "Vai ler o disco do Windows inteiro… Prefira "Escolher uma pasta…"". Feche o assistente e, em **Dispositivos**, esqueça a unidade `C:\` (só o cadastro).
+**j.9. Backup, passo 1, sem confusão.** No **Início › Fazer backup para um HD**: nenhuma origem vem marcada. Marque o "HD" em **Pastas** (como origem) e depois escolha o "HD" como **HD de destino**: ele **sai das origens** (desmarcado, apagado, com "é o destino" e "É o HD de destino: não pode ser origem do mesmo backup."), sem erro no rodapé. Escolha **Escolher uma pasta…** › `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD\Backup do celular`: ela aparece desligada, com o motivo ("fica dentro do HD de destino…") nela mesma. Troque o destino para "Destino agrupadas": o "HD" e a pasta voltam a poder ser marcados (sem virem marcados). O disco do Windows: em **Dispositivos › Adicionar dispositivo**, cadastre a unidade `C:\` (**não escaneie**) e abra o assistente de novo: o `C:\` **não** aparece em "HD de destino" (há a linha "O disco do Windows (C:) não aparece como destino…") e, em "Unidades", traz o aviso "Vai ler o disco do Windows inteiro… Prefira "Escolher uma pasta…"". Feche o assistente e, em **Dispositivos**, esqueça a unidade `C:\` (só o cadastro).
 
 > **[automático]** Tudo o que aparece no passo 1: nada marcado, o "HD" saindo das origens, a pasta escolhida desligada com o motivo, a troca de destino e o disco do Windows fora dos destinos e com o aviso como origem (capturas `j9-*`). No teste automático, o `C:\` é simulado (uma pasta do temp marcada como disco do Windows) e a janela "Escolher uma pasta…" do Windows é trocada pela resposta da pasta, para nunca tocar no seu disco. **Para você olhar:** a janela de verdade do "Escolher uma pasta…" e o `C:\` de verdade cadastrado (sem escanear), como descrito acima.
 

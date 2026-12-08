@@ -7,6 +7,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 ### Testes
 - Juntar pastas na tela (`app\test\merge_widgets_test.dart`): o passo 1 que falha ao começar diz o motivo e "Nada foi movido" (e o botão volta); "Conferindo… N de M" com **Cancelar** não move nada; o passo 2 que falha ao começar diz o motivo e "Nada foi para a Lixeira". Faltavam na `1.4.0-beta.6` para dois achados da revisão (erro não aparecia na tela; conferência travando a janela).
 
+### CI
+- Os passos de teste (`dart test` e `flutter test`) rodam por `tools\scripts\test-probe.ps1`. Se algum teste estourar o prazo, o log mostra, segundo a segundo, o uso da máquina de 90 s antes do primeiro estouro até 10 s depois do último: antivírus (`MsMpEng`), CPU total, fila e ocupação do disco e memória livre. Sem estouro, o log fica igual. É a evidência que faltou para separar disco de antivírus no travamento da `1.4.0-beta.6`.
+
+### Alterado (documentação)
+- Os documentos não trazem mais o nome da pasta de usuário de quem desenvolve. No texto aparece `%USERPROFILE%\...`; nos comandos do PowerShell, `"$env:USERPROFILE\..."`, porque o PowerShell não entende `%USERPROFILE%`. As versões antigas dos arquivos continuam no histórico do Git, que não foi reescrito.
+- O `tools\scripts\check-docs.ps1` (também na CI) recusa o nome real de uma pasta de usuário (`C:\Users\<nome>\`) e `%USERPROFILE%` dentro de um comando. A regra entrou no `CLAUDE.md`.
+- As notas da `v1.4.0-beta.6` no GitHub foram corrigidas: diziam que cada achado importante da revisão tinha ganhado um teste. Os testes de tela de dois deles vieram depois, no commit `e69353d`.
+
 ### Corrigido (documentação)
 - O travamento de ~40 s da CI na `1.4.0-beta.6` **não** foi explicado pelas compilações da CLI dos testes, como estava escrito: na rodada da CI as 7 compilações terminaram 3 min antes do travamento. A investigação (ADR 0007, atualização de 2026-12-08) descartou trava no app, no helper, em arquivo e em porta; o que se viu foi lentidão da máquina inteira. A CLI continua compilada uma vez antes da suíte (menos carga), mas isso não é a correção da causa.
 
@@ -309,7 +317,7 @@ Mesmas funções da 0.8.0, agora como versão estável, com o instalador publica
 - **Início:** o painel de backup explica esses arquivos com texto próprio ("o conteúdo mudou sem a data mudar — sinal de dano no disco"), e não mais como "o conteúdo ainda não foi conferido".
 - **Depois de restaurar:** o arquivo sai de "Possivelmente corrompidos" e vai para **"Restaurados e resolvidos"**, com "Restaurado — a cópia boa está em IMG_0003_1.jpg" e o botão **"Marcar como resolvido"** (só no catálogo). O arquivo danificado continua onde está, sem ser apagado. Ele também sai do aviso do Início e da situação de backup. Se o mesmo arquivo for regravado e se danificar de novo, volta a pedir atenção.
 - **Biblioteca logo depois do escaneamento:** as fotos e vídeos aparecem sem esperar a conferência (antes, um celular de 106 GB deixava a Biblioteca quase vazia por quase 1 hora), com a data do nome ou do arquivo e o selo **"conferindo…"**. Conforme a conferência avança, viram itens normais (sem duplicar). Enquanto conferem, não dá para marcá-los, e só aparecem sem filtro ou com filtros de dispositivo, tipo e extensão.
-- **Documentos:** todos os `.md` são salvos em UTF-8 com BOM (o `Get-Content` do Windows PowerShell 5.1 trocava os acentos), e as instruções usam caminhos completos do Windows (ex.: `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente`), nunca variáveis no formato do cmd nem caminhos estilo Linux. `tools\scripts\check-docs.ps1` confere isso (também na CI).
+- **Documentos:** todos os `.md` são salvos em UTF-8 com BOM (o `Get-Content` do Windows PowerShell 5.1 trocava os acentos), e as instruções usam caminhos completos do Windows (ex.: `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente`), nunca variáveis no formato do cmd nem caminhos estilo Linux. `tools\scripts\check-docs.ps1` confere isso (também na CI).
 - CLI: `verify problems` mostra se cada arquivo está pendente, restaurado ou resolvido; `verify resolve ITEM`.
 - Catálogo v7 (só acrescenta uma coluna; backup automático antes da migração).
 
@@ -408,7 +416,7 @@ Mesmas funções da 0.8.0, agora como versão estável, com o instalador publica
 - Na Comparar, depois de adicionar um dispositivo novo, a mesma pergunta aparece antes de escanear.
 
 ### Adicionado
-- **`run-app.ps1 -DemoPersistente`**: demonstração mantida entre aberturas, sempre em `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente` (apagável pelo `clean-temp.ps1`), para testar a retomada de verdade. Com `-CelularSimulado`, os celulares simulados são gerados uma vez na mesma pasta e o Pixel lê devagar (3 s por arquivo), para dar tempo de fechar no meio da conferência. O gerador ganhou `--leitura-lenta MS`.
+- **`run-app.ps1 -DemoPersistente`**: demonstração mantida entre aberturas, sempre em `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente` (apagável pelo `clean-temp.ps1`), para testar a retomada de verdade. Com `-CelularSimulado`, os celulares simulados são gerados uma vez na mesma pasta e o Pixel lê devagar (3 s por arquivo), para dar tempo de fechar no meio da conferência. O gerador ganhou `--leitura-lenta MS`.
 - **Várias pastas num escaneamento só** (core `scans.start(fonte, folders: [...])`; CLI `scan start FONTE --folder A --folder B`). Continua parcial e honesto: só confirma ausências dentro das pastas lidas; a comparação de partes não escaneadas dá "Resultado incompleto".
 - O cartão do dispositivo mostra **quais pastas já foram escaneadas** (e quando) e avisa que o resto ainda não foi; o próximo "Escanear" já sugere as mesmas pastas. Depois de um scan do dispositivo inteiro, pastas escaneadas sozinhas mais tarde aparecem como "atualizadas depois".
 - Core: `scans.listFolders`, `sources.folderStats`, `sources.listDrives`, `SourceView.scannedFolders`/`wholeScannedAt`/`scannedAt()`.
@@ -434,7 +442,7 @@ Mesmas funções da 0.8.0, agora como versão estável, com o instalador publica
 - **Comparar celular × HD**: o celular é uma fonte como as outras (aparelho inteiro, um armazenamento ou uma pasta como DCIM). O celular conta como disco próprio: foto no celular e num HD de identidade confiável = backup em disco independente.
 - **Escanear só uma pasta** (CLI `scan start FONTE --folder P`; no core, `scans.start(fonte, folder: …)`), útil no celular: o scan fica parcial, só confirma ausências dentro da pasta, e a comparação dá "Resultado incompleto" para pastas do escopo que ainda não foram escaneadas.
 - **"Não dá para confirmar que estão em discos diferentes"**: quando uma cópia conferida (🟢) está num disco que o Windows não identifica com certeza (ex.: SSD NVMe com número de série zerado), o Início e o cartão do dispositivo explicam por que ela não aparece como 🔵 disco independente (R1).
-- `tools/scripts/clean-temp.ps1 [-Simular]`: apaga só as pastas de `C:\Users\Lucca-PC\AppData\Local\Temp` que começam com `fotoatlas_`, deixando intactas as que estão em uso.
+- `tools/scripts/clean-temp.ps1 [-Simular]`: apaga só as pastas de `%USERPROFILE%\AppData\Local\Temp` que começam com `fotoatlas_`, deixando intactas as que estão em uso.
 - O mesmo celular é reconhecido pelo número de série, mesmo em outra porta USB.
 - **Celulares simulados** para testes e demonstração sem aparelho: `--fake-devices` no helper / `FOTOATLAS_FAKE_DEVICES`, gerador `tools/fixtures/bin/gen_phone_demo.dart` e `run-app.ps1 -CelularSimulado`.
 - **CLI**: `devices` e `sources add-phone CELULAR [--name N]`.
@@ -443,7 +451,7 @@ Mesmas funções da 0.8.0, agora como versão estável, com o instalador publica
 
 ### Corrigido (teste com celular real)
 - **Conferência no celular real falhava em quase todos os arquivos** com "Erro de leitura no dispositivo (0x800700AA)" (aparelho ocupado): o helper não fechava de verdade o stream de leitura de cada arquivo (o wrapper COM do .NET só o liberava quando o coletor de lixo rodava), e o celular aceita uma transferência por vez. Agora o stream é liberado na hora, depois de ler até o fim (ADR 0012, atualização).
-- Testes deixavam pastas em `C:\Users\Lucca-PC\AppData\Local\Temp` (`fotoatlas_app_test_*`, `fotoatlas_test_*`, `fotoatlas_cli_phone_build_*`): a remoção falhava em silêncio quando um arquivo ainda estava preso por instantes, e nos testes do app só era registrada depois da preparação. Agora toda pasta de teste é apagada com novas tentativas (até ~10 s) e o teste **falha** se sobrar algo; o `run-app.ps1` apaga o catálogo de demonstração e os celulares simulados quando o app fecha.
+- Testes deixavam pastas em `%USERPROFILE%\AppData\Local\Temp` (`fotoatlas_app_test_*`, `fotoatlas_test_*`, `fotoatlas_cli_phone_build_*`): a remoção falhava em silêncio quando um arquivo ainda estava preso por instantes, e nos testes do app só era registrada depois da preparação. Agora toda pasta de teste é apagada com novas tentativas (até ~10 s) e o teste **falha** se sobrar algo; o `run-app.ps1` apaga o catálogo de demonstração e os celulares simulados quando o app fecha.
 - Mensagens com acento dos scripts PowerShell saíam trocadas no Windows PowerShell 5.1 (arquivos sem BOM).
 
 ### Segurança
@@ -458,7 +466,7 @@ Mesmas funções da 0.8.0, agora como versão estável, com o instalador publica
 - Kill do processo no meio do scan do celular → retomar termina com 6 arquivos, sem duplicar.
 - Interop WPD real testado sem aparelho (objetos do próprio Windows: propriedades, chaves, gerenciador).
 - Teste do usuário com celular simulado no app: Pixel × HD → faltam 3, só em B 1, nos dois 3.
-- **Celular real, somente leitura** (Samsung Galaxy M54, Android por MTP, catálogo de demonstração em `C:\Users\Lucca-PC\AppData\Local\Temp`): `devices` → pronto, 1 armazenamento ("Armazenamento interno", 241,6 GB, 49,4 GB livres); scan só de `DCIM/Camera` → **6.596 arquivos** (6.255 JPG, 286 MP4, 55 HEIC; 106,8 GB = 99,5 GiB), 1 pasta, 0 erros; conferência → 6.596 conferidos, 0 erros, 0 alterados, em 47 min (~37 MB/s), nenhum conteúdo repetido. Nada foi gravado no aparelho: a sessão WPD é aberta só para leitura e o interop não tem métodos de gravação. A primeira conferência falhou em 6.575 arquivos (0x800700AA) e levou à correção acima.
+- **Celular real, somente leitura** (Samsung Galaxy M54, Android por MTP, catálogo de demonstração em `%USERPROFILE%\AppData\Local\Temp`): `devices` → pronto, 1 armazenamento ("Armazenamento interno", 241,6 GB, 49,4 GB livres); scan só de `DCIM/Camera` → **6.596 arquivos** (6.255 JPG, 286 MP4, 55 HEIC; 106,8 GB = 99,5 GiB), 1 pasta, 0 erros; conferência → 6.596 conferidos, 0 erros, 0 alterados, em 47 min (~37 MB/s), nenhum conteúdo repetido. Nada foi gravado no aparelho: a sessão WPD é aberta só para leitura e o interop não tem métodos de gravação. A primeira conferência falhou em 6.575 arquivos (0x800700AA) e levou à correção acima.
 
 ## [0.2.0] — 2026-10-27 — Fase 2: Conteúdo e cobertura
 

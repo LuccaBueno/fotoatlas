@@ -2,7 +2,7 @@
 
 Teste único das duas fases, só com dados sintéticos da demonstração (nada é lido de celular real nem de pastas pessoais). Comandos para o PowerShell, com caminhos completos.
 
-Pasta da demonstração: `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente`
+Pasta da demonstração: `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente`
 
 ## Preparação
 
@@ -19,7 +19,7 @@ powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\run-app.
 
 ## Fase 6 — Reorganizar
 
-**2.** Dispositivos › **Adicionar dispositivo › Escolher uma pasta…** › `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\HD bagunçado`. Depois **Escanear › Tudo** e espere a conferência e a leitura das datas terminarem (acompanhe no Início).
+**2.** Dispositivos › **Adicionar dispositivo › Escolher uma pasta…** › `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\HD bagunçado`. Depois **Escanear › Tudo** e espere a conferência e a leitura das datas terminarem (acompanhe no Início).
 
 **3.** No cartão do HD bagunçado: **Reorganizar…** › modelo **Por ano e momento**. A prévia deve mostrar:
 - `2024\2024-07-13 14h03\`: `IMG_20240713_140300.jpg` (+ `.xmp`), `IMG_20240713_151000.jpg`, `IMG_20240713_162000.jpg`
@@ -34,7 +34,7 @@ No Explorer, confira que nada mudou antes de confirmar.
 
 **5.** Simule uma edição num arquivo movido:
 ```powershell
-(Get-Item -LiteralPath 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\HD bagunçado\2024\2024-08-20 09h30\VID_20240820_094500.mp4').LastWriteTime = Get-Date
+(Get-Item -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\HD bagunçado\2024\2024-08-20 09h30\VID_20240820_094500.mp4").LastWriteTime = Get-Date
 ```
 
 **6.** Feche o app e abra de novo com o comando do passo 1. Em Tarefas, clique em **Desfazer**. A prévia deve avisar que **1 arquivo mudou**. Confirme: os outros voltam ao lugar exato, e o vídeo fica esperando você escolher **Devolver mesmo assim** ou **Deixar onde está**.
@@ -44,8 +44,8 @@ No Explorer, confira que nada mudou antes de confirmar.
 ## Fase 7 — Integridade
 
 **8.** Cadastre como pasta e escaneie (**Tudo**) as duas pastas abaixo. Espere a conferência terminar:
-- `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Integridade\HD fotos`
-- `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Integridade\HD cópia`
+- `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Integridade\HD fotos`
+- `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Integridade\HD cópia`
 
 **9.** No cartão do HD fotos: **Mais opções (⋮) › Verificar integridade…**. A janela deve dizer "Vai ler 6 arquivos". Clique em **Verificar**. Em Tarefas deve aparecer **Concluída · 6 inalterados**.
 
@@ -56,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File C:\dev\fotoatlas\tools\scripts\demo-dan
 
 **11.** Guarde uma "foto" dos arquivos para provar depois que a verificação só lê:
 ```powershell
-$pasta = 'C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Integridade'
+$pasta = "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\Integridade"
 $antes = Get-ChildItem -LiteralPath $pasta -Recurse -File | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName).Hash) $($_.LastWriteTimeUtc.Ticks) $($_.FullName)" }
 ```
 
@@ -71,7 +71,7 @@ $depois = Get-ChildItem -LiteralPath $pasta -Recurse -File | ForEach-Object { "$
 $null -eq (Compare-Object $antes $depois)
 ```
 
-**13.** Clique em **Restaurar desta cópia…**. A prévia deve dizer "Vai gravar: HD fotos › 2024 › IMG_0003_1.jpg", e o arquivo ainda não deve existir no Explorer. Clique em **Restaurar (cópia conferida)**. Depois disso, `IMG_0003.jpg` (danificado e intacto) e `IMG_0003_1.jpg` (a cópia boa) ficam lado a lado em `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\Integridade\HD fotos\2024`.
+**13.** Clique em **Restaurar desta cópia…**. A prévia deve dizer "Vai gravar: HD fotos › 2024 › IMG_0003_1.jpg", e o arquivo ainda não deve existir no Explorer. Clique em **Restaurar (cópia conferida)**. Depois disso, `IMG_0003.jpg` (danificado e intacto) e `IMG_0003_1.jpg` (a cópia boa) ficam lado a lado em `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\Integridade\HD fotos\2024`.
 
 **14.** Simule uma edição de verdade (conteúdo e data mudam):
 ```powershell
@@ -90,7 +90,7 @@ Verifique o HD fotos de novo. Deve dar "5 inalterados · 1 editado", e nada novo
 - feche o app e rode:
   ```powershell
   cd C:\dev\fotoatlas\packages\fotoatlas_core
-  dart run bin/fotoatlas_cli.dart --home "C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\catalogo" --no-helper verify schedule --every 0
+  dart run bin/fotoatlas_cli.dart --home "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persistente\catalogo" --no-helper verify schedule --every 0
   ```
 - abra o app de novo (comando do passo 1) e espere uns 2 minutos;
 - em Tarefas deve aparecer "Verificação periódica: …" só com as pastas e discos, **sem o Pixel**;
@@ -105,7 +105,7 @@ Get-Content -LiteralPath 'C:\dev\fotoatlas\docs\roteiro-teste-fases-6-7.md' -Enc
 
 **A. Biblioteca antes da conferência:** logo depois de escanear o HD bagunçado (passo 2), abra a Biblioteca: as fotos já aparecem, com o selo **"conferindo…"**, e o selo some conforme a conferência avança.
 
-**B. Prévia (passo 3):** o resumo mostra `C:\Users\Lucca-PC\AppData\Local\Temp\fotoatlas_demo_persistente\HD bagunçado`, sem `\\?\Volume{…}`. Na árvore, passe o mouse num nome cortado: aparece o nome completo. Na Biblioteca, o momento de 31/12 23:30 aparece uma vez só, em 31 de dezembro.
+**B. Prévia (passo 3):** o resumo mostra `%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\HD bagunçado`, sem `\\?\Volume{…}`. Na árvore, passe o mouse num nome cortado: aparece o nome completo. Na Biblioteca, o momento de 31/12 23:30 aparece uma vez só, em 31 de dezembro.
 
 **C. Desfazer (passo 6):** no cartão da tarefa, sem abrir Detalhes, aparece "1 arquivo mudou depois da reorganização" com **Devolver mesmo assim** e **Deixar onde está**.
 

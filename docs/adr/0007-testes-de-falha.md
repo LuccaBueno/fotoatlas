@@ -55,7 +55,7 @@ A prioridade máxima é não perder arquivos, inclusive com interrupção abrupt
 - **O que ficou:**
   - A CLI compilada uma vez antes da suíte (`FOTOATLAS_TEST_CLI`). Ela tira 6 compilações e 7 executáveis novos (que o antivírus confere) da máquina durante os testes, mas **não está provado que resolve**.
   - O prazo de 30 s **não** foi aumentado.
-  - Se voltar a acontecer, a evidência a colher é o estado da máquina no intervalo (CPU do `MsMpEng`, fila do disco).
+  - Se voltar a acontecer, a evidência a colher é o estado da máquina no intervalo (CPU do `MsMpEng`, fila do disco). Isso agora é automático: os passos de teste da CI rodam por `tools\scripts\test-probe.ps1`, que amostra a máquina e, só quando um teste estoura o prazo, escreve no log a tabela de 90 s antes do primeiro estouro até 10 s depois do último.
   - Desligar o antivírus para a pasta de testes na CI deixaria a CI diferente da máquina do usuário. Só com decisão explícita.
 
 ## Consequências

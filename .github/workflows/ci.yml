@@ -76,9 +76,13 @@ jobs:
       - name: Core — análise
         working-directory: packages/fotoatlas_core
         run: dart analyze --fatal-infos
-      # A CLI dos testes de falha por kill é compilada uma vez, antes da suíte:
-      # 7 "dart build cli" junto com os outros testes deixavam o catálogo de
-      # outros testes mais de 30 s sem resposta (run 47930957848).
+      # A CLI dos testes de falha por kill é compilada uma vez, antes da suíte
+      # (menos carga na máquina durante os testes). Não era a causa do
+      # travamento do run 47930957848: ver ADR 0007, atualização de 2026-12-08.
+      #
+      # Os passos de teste rodam por tools/scripts/test-probe.ps1: se algum
+      # teste estourar o prazo, o log ganha o uso da máquina no intervalo
+      # (antivírus, CPU, disco, memória). Sem estouro, o log fica igual.
       - name: Core — CLI compilada para os testes
         working-directory: packages/fotoatlas_core
         run: |
@@ -91,7 +95,7 @@ jobs:
         env:
           # Testes com ExifTool/ffprobe reais não podem ser pulados na CI.
           FOTOATLAS_REQUIRE_TOOLS: "1"
-        run: dart test -x perf -x disco_pesado -x vhd --reporter expanded
+        run: ../../tools/scripts/test-probe.ps1 dart test -x perf -x disco_pesado -x vhd --reporter expanded
       # Discos reais (VHD): um arquivo de teste por vez, porque o serviço de
       # discos do Windows não aceita dois diskpart juntos (ver dart_test.yaml).
       - name: Core — discos reais (VHD NTFS e FAT32, um por vez)
@@ -100,18 +104,18 @@ jobs:
           # Runners do GitHub são administradores: VHD com troca de letra (NTFS e FAT32).
           FOTOATLAS_VHD_TESTS: "1"
           FOTOATLAS_REQUIRE_TOOLS: "1"
-        run: dart test -t vhd -x disco_pesado -j 1 --reporter expanded
+        run: ../../tools/scripts/test-probe.ps1 dart test -t vhd -x disco_pesado -j 1 --reporter expanded
       # Sozinho: gerar 50 mil arquivos satura o disco do runner e atrasava os
       # outros testes (gravações com synchronous=FULL) até o limite de 30 s.
       - name: Core — testes de desempenho (50 mil e 100 mil arquivos)
         working-directory: packages/fotoatlas_core
-        run: dart test -t perf --reporter expanded
+        run: ../../tools/scripts/test-probe.ps1 dart test -t perf --reporter expanded
       # Sozinho e por último: grava ~4 GB de verdade num VHD FAT32 (ver dart_test.yaml).
       - name: Core — teste que grava 4 GB (FAT32 em VHD)
         working-directory: packages/fotoatlas_core
         env:
           FOTOATLAS_VHD_TESTS: "1"
-        run: dart test -t disco_pesado --reporter expanded
+        run: ../../tools/scripts/test-probe.ps1 dart test -t disco_pesado --reporter expanded
 
   app:
     name: App (Flutter Windows)
@@ -144,7 +148,7 @@ jobs:
         working-directory: app
         env:
           FOTOATLAS_REQUIRE_TOOLS: "1"
-        run: flutter test
+        run: ../tools/scripts/test-probe.ps1 flutter test
       # Roteiro de teste automático (docs\roteiro-teste-fase-9.md, item j): o
       # app de verdade numa janela, com a demonstração sintética gerada pelos
       # mesmos geradores do run-app.ps1; as capturas de tela viram artefato.
@@ -153,7 +157,7 @@ jobs:
         env:
           FOTOATLAS_REQUIRE_TOOLS: "1"
           FOTOATLAS_CAPTURAS: ${{ github.workspace }}\app\build\capturas-roteiro
-        run: flutter test integration_test -d windows
+        run: ../tools/scripts/test-probe.ps1 flutter test integration_test -d windows
       - name: Guardar as capturas de tela do roteiro
         if: always()
         uses: actions/upload-artifact@v5

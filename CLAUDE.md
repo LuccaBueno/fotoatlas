@@ -49,6 +49,7 @@ O usuário NÃO vai colar prompts longos. Ele vai dizer apenas coisas como **"co
 - Testes com celular real ou HD real só quando o usuário pedir explicitamente, e **somente leitura**.
 - Nunca use `git push --force`, nunca reescreva histórico publicado, nunca apague branches remotas.
 - O repositório é **público**: nada de dados pessoais, caminhos pessoais em exemplos, bancos `.db`, miniaturas, logs com nomes de arquivos reais, tokens ou binários de terceiros.
+- **Nunca escreva o nome real da pasta do usuário** (`C:\Users\<nome>\`) em documentos, commits, notas de versão ou código. No texto, use `%USERPROFILE%\...`. Dentro de um comando do PowerShell, use `"$env:USERPROFILE\..."` entre aspas duplas, porque o PowerShell não expande `%USERPROFILE%`. O `tools\scripts\check-docs.ps1` (também na CI) recusa as duas coisas.
 
 ---
 

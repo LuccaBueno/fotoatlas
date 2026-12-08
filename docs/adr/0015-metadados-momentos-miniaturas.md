@@ -32,7 +32,7 @@ A Fase 4 (spec §8, §10, §16) pede metadados de fotos e vídeos de todos os di
 - Medido (100 mil itens, local): consultas de 100 a 370 ms; o teste de desempenho exige < 1 s.
 
 ### Miniaturas
-- Cache descartável em `C:\Users\Lucca-PC\AppData\Local\FotoAtlas\thumbs\<ab>\<sha256>_256.jpg`. Ordem: Shell do Windows pelo helper (thread STA, JPEG pelo WIC em memória; caminhos `\\?\Volume{GUID}\` trocados pela letra atual) → FFmpeg (`-n`, nunca sobrescreve) para vídeos → miniatura embutida no EXIF lida em Dart (também do celular, pelo começo do arquivo). Arquivo temporário novo + renomear para publicar.
+- Cache descartável em `%USERPROFILE%\AppData\Local\FotoAtlas\thumbs\<ab>\<sha256>_256.jpg`. Ordem: Shell do Windows pelo helper (thread STA, JPEG pelo WIC em memória; caminhos `\\?\Volume{GUID}\` trocados pela letra atual) → FFmpeg (`-n`, nunca sobrescreve) para vídeos → miniatura embutida no EXIF lida em Dart (também do celular, pelo começo do arquivo). Arquivo temporário novo + renomear para publicar.
 
 ## Consequências
 - O core ganhou permissão de gravar só na pasta de cache (teste de arquitetura atualizado); o helper, só `CreateNew` dentro do `--cache-dir`.

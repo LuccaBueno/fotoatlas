@@ -89,10 +89,10 @@ Toda operação longa devolve um `TaskHandle` com `Stream<Progress>`, `pause/res
 
 | O quê | Onde | Observação |
 |---|---|---|
-| Catálogo | `C:\Users\Lucca-PC\AppData\Roaming\FotoAtlas\catalog.db` (+ `-wal`, `-shm`) | spec §11.3 |
-| Backups do catálogo | `C:\Users\Lucca-PC\AppData\Roaming\FotoAtlas\backups\catalog-AAAAMMDD-HHMMSS.db` | rotação (10) |
-| Miniaturas (Fase 4) | `C:\Users\Lucca-PC\AppData\Local\FotoAtlas\thumbs\` | cache descartável |
-| Logs | `C:\Users\Lucca-PC\AppData\Local\FotoAtlas\logs\` | rotação; nunca enviados |
+| Catálogo | `%USERPROFILE%\AppData\Roaming\FotoAtlas\catalog.db` (+ `-wal`, `-shm`) | spec §11.3 |
+| Backups do catálogo | `%USERPROFILE%\AppData\Roaming\FotoAtlas\backups\catalog-AAAAMMDD-HHMMSS.db` | rotação (10) |
+| Miniaturas (Fase 4) | `%USERPROFILE%\AppData\Local\FotoAtlas\thumbs\` | cache descartável |
+| Logs | `%USERPROFILE%\AppData\Local\FotoAtlas\logs\` | rotação; nunca enviados |
 | Ferramentas (dev) | `third_party/bin/` (ignorado pelo git) | baixadas por script |
 
 A variável de ambiente `FOTOATLAS_HOME` substitui as duas raízes (usada pela CLI e por **todos** os testes, sempre apontando para `Directory.systemTemp.createTemp`).
