@@ -212,6 +212,33 @@ void main() {
       expect(calls, 3);
     });
 
+    test('a 1.3.0 publicada como "Latest" é oferecida a uma 1.2.2 e a uma 1.3.0-beta.13 instaladas', () async {
+      // A resposta do releases/latest como o GitHub manda para a v1.3.0.
+      final latest = parseLatestRelease(
+        jsonEncode({
+          'tag_name': 'v1.3.0',
+          'draft': false,
+          'prerelease': false,
+          'html_url': '$releasesPage/tag/v1.3.0',
+          'assets': [
+            {'name': 'FotoAtlas-1.3.0-instalador.exe'},
+            {'name': 'FotoAtlas-1.3.0-instalador.exe.sha256'},
+          ],
+        }),
+      )!;
+      expect(latest.version, const AppVersion(1, 3, 0));
+      expect(latest.installerUrl, isNotNull, reason: '"Atualizar agora" disponível');
+      expect(AppVersion.tryParse('1.3.0')! > AppVersion.tryParse('1.3.0-beta.13')!, isTrue);
+      final env = await TestEnv.open();
+      final checker = UpdateChecker(SettingsStore(env.db), fetch: () async => latest, now: () => 3 * day);
+      for (final installed in ['1.2.2', '1.3.0-beta.13']) {
+        final r = await checker.checkNow(installed);
+        expect(r, isA<UpdateAvailable>(), reason: installed);
+        expect((r as UpdateAvailable).release.version, const AppVersion(1, 3, 0), reason: installed);
+      }
+      expect(await checker.checkNow('1.3.0'), isA<UpToDate>());
+    });
+
     test('desligado ou sem versão (desenvolvimento): nunca consulta', () async {
       final env = await TestEnv.open();
       var calls = 0;
