@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart' show Variable;
 import 'package:fotoatlas_core/fotoatlas_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -344,4 +346,64 @@ void main() {
     expect(s.file('Bagunca/WhatsApp/IMG_0001.jpg').existsSync(), isFalse);
     expect(s.file('Fotos/2024/2024-07/IMG_0001.jpg').readAsBytesSync(), Scenario.a);
   });
+
+  test('muitos conteúdos de uma vez (acima do limite de variáveis do SQLite): sem erro', () async {
+    final s = await Scenario.create();
+    final real = await s.groups();
+    final groups = await s.dedupe.groups(s.hd, contentIds: {for (var i = 1; i <= 40000; i++) i});
+    expect(groups.map((g) => g.copies.length), everyElement(greaterThanOrEqualTo(2)));
+    expect(groups.map((g) => g.contentId).toSet(), real.map((g) => g.contentId).toSet());
+    // O caminho da tela: a prévia com muitos grupos escolhidos (os que não
+    // existem ficam de fora com o motivo).
+    final preview = await s.dedupe.preview(s.hd, [
+      for (final g in real) DedupeChoice(g.contentId, g.suggestedKeepId),
+      for (var i = 100000; i < 140000; i++) DedupeChoice(i, i),
+    ]);
+    expect((preview.groups, preview.files, preview.skipped.length), (2, 3, 40000));
+  });
+
+  test(
+    'limpar mais de 500 conteúdos de uma vez: lê em partes; cada item com o conteúdo certo; a cópia que fica, fica',
+    () async {
+      final binDir = Directory(p.join((await createTestTemp('fotoatlas_test_lixeira_')).path, 'fotoatlas_test_bin'));
+      final env = await TestEnv.open(tools: ExternalTools.none, recycleBin: FolderRecycleBin(binDir.path));
+      List<int> content(int i) => [...bytes(i + 10, 64), i & 0xff, i >> 8];
+      for (var i = 0; i < 620; i++) {
+        env
+          ..write('HD/Fotos/IMG_$i.jpg', content(i))
+          ..write('HD/Copia/IMG_$i.jpg', content(i));
+      }
+      final hd = await env.addFolder('HD', name: 'HD');
+      await env.scan(hd);
+      await env.hashAll();
+      final groups = await env.core.dedupe.groups(hd);
+      expect(groups, hasLength(620));
+      final preview = await env.core.dedupe.preview(hd, [
+        for (final g in groups)
+          DedupeChoice(g.contentId, g.copies.singleWhere((c) => c.relPath.startsWith('Fotos/')).instanceId),
+      ]);
+      // O SHA-256 de cada item vem da leitura em partes (500 por consulta): se
+      // faltasse algum conteúdo, start() falharia aqui. Não precisa mandar os
+      // 620 para a Lixeira (lento na CI): o diário já mostra o que iria.
+      final id = await env.core.dedupe.start(preview);
+      await env.core.dedupe.cancel(id);
+      await env.core.dedupe.waitIdle();
+      final items = await env.db
+          .customSelect(
+            'SELECT src_rel_path, expected_sha256 FROM operation_items WHERE operation_id = ?',
+            variables: [Variable.withString(id)],
+          )
+          .get();
+      expect(items, hasLength(620));
+      for (final r in items) {
+        final rel = r.read<String>('src_rel_path');
+        final i = int.parse(RegExp(r'IMG_(\d+)\.jpg$').firstMatch(rel)!.group(1)!);
+        expect(rel, 'Copia/IMG_$i.jpg');
+        expect(r.read<Uint8List>('expected_sha256'), sha256.convert(content(i)).bytes, reason: rel);
+      }
+      for (var i = 0; i < 620; i++) {
+        expect(File(p.join(env.volumeDir.path, 'HD', 'Fotos', 'IMG_$i.jpg')).existsSync(), isTrue, reason: 'IMG_$i');
+      }
+    },
+  );
 }

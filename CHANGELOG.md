@@ -18,6 +18,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 ### Corrigido (documentação)
 - O travamento de ~40 s da CI na `1.4.0-beta.6` **não** foi explicado pelas compilações da CLI dos testes, como estava escrito: na rodada da CI as 7 compilações terminaram 3 min antes do travamento. A investigação (ADR 0007, atualização de 2026-12-08) descartou trava no app, no helper, em arquivo e em porta; o que se viu foi lentidão da máquina inteira. A CLI continua compilada uma vez antes da suíte (menos carga), mas isso não é a correção da causa.
 
+## [1.3.0-beta.12] — 2026-12-08 (pré-lançamento, ramo `release/1.3.x`)
+
+Traz tudo da `1.3.0-beta.11` e uma correção no Limpar repetidos. Sem mudança no catálogo.
+
+### Corrigido
+- **Limpar repetidos com muitos grupos:** escolher dezenas de milhares de grupos de uma vez dava erro na prévia ("too many SQL variables": o SQLite aceita no máximo 32.766 valores por consulta). Agora a prévia filtra os grupos fora da consulta quando são muitos, e o início da limpeza lê o catálogo em partes de 500. É a mesma correção da `1.4.0-beta.6` (revisão da Fase 10.6), levada para a 1.3.x.
+
+### Testes
+- Limpar repetidos com 40 mil conteúdos pedidos de uma vez, nos grupos e na prévia (falhava na 1.3.x antes da correção), e uma limpeza com 620 grupos que passa pela leitura em partes: o diário recebe os 620 itens com o SHA-256 certo, e a cópia que fica não sai. Pulando o 2º lote de propósito, o teste falha. Os dois testes também entraram na main.
+- Na 1ª versão desse teste, as 620 idas reais à Lixeira levavam de 15 s a mais de 30 s na CI (3ª rodada do run 48083566640). Agora ele confere o diário e cancela, em ~3 s.
+
 ## [1.4.0-beta.6] — 2026-12-07 (pré-lançamento)
 
 Fase 10, etapa 6 (a última da fase). Traz tudo da `1.4.0-beta.5`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item f de `docs\roteiro-teste-fase-10.md`.

@@ -56,3 +56,7 @@ O CHECK de `operations.kind` ganha `'dedupe_trash'`. O SQLite não muda CHECK no
 - Helper que cai ou estoura o prazo no `files.recycle`: o item fica `publishing` e o Continuar decide pelo disco (o Shell pode ter enviado antes).
 - `not_recycled` do helper vira `RecycleRefusal.unconfirmed`: item `failed` (`recycle_unconfirmed`), instância `missing` e o aviso para conferir a Lixeira.
 - `_runOp` pausa sem a Lixeira disponível antes de mexer em qualquer item.
+
+## Atualização (2026-12-08, 1.4.0-beta.6 e 1.3.0-beta.12)
+- Limite de variáveis do SQLite (32.766 por consulta): `groups(contentIds:)` filtra em Dart acima de 500 conteúdos, e `start()` lê os SHA-256 em lotes de 500. Antes, uma prévia com dezenas de milhares de grupos escolhidos falhava com "too many SQL variables". Achado na revisão da Fase 10.6 (`1.4.0-beta.6`) e levado para o ramo `release/1.3.x` (`1.3.0-beta.12`).
+- Na 1.3.x, as outras consultas com um `?` por item já são limitadas: a conferência anda em lotes de 32, a cobertura é paginada e os filtros da biblioteca usam poucos valores. As listas de números escritas direto no SQL não contam para esse limite.
