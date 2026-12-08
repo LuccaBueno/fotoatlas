@@ -8,6 +8,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 - **Roteiro de teste automático:** os passos j.1 e j.4–j.9 de `docs\roteiro-teste-fase-9.md` (mapa no zoom mínimo, dar a volta, ⛶ e Fiji inteira; Desfazer e "Maior qualidade" no Comparar lado a lado; rodapé da seleção com 4 arquivos; aviso e "Pular" da prévia de cópia; passo 1 e passos 5/6 do assistente de backup, com a pasta nova em vários níveis e a cópia conferida no disco) viraram testes de interface com o app de verdade numa janela e a demonstração sintética (`app\integration_test\roteiro_j_test.dart`). A CI roda esses testes a cada mudança e guarda as capturas de tela de cada passo como artefato (`capturas-roteiro-tentativa-N`). O roteiro marca o que ficou automático e o que continua para o olho humano.
 - A CI também roda nos ramos de correção das versões estáveis (`release/1.2.x`, `release/1.3.x`).
 
+## [1.3.0-beta.12] — 2026-12-08 (pré-lançamento)
+
+Traz tudo da `1.3.0-beta.11` e uma correção no Limpar repetidos. Sem mudança no catálogo.
+
+### Corrigido
+- **Limpar repetidos com muitos grupos:** escolher dezenas de milhares de grupos de uma vez dava erro na prévia ("too many SQL variables": o SQLite aceita no máximo 32.766 valores por consulta). Agora a prévia filtra os grupos fora da consulta quando são muitos, e o início da limpeza lê o catálogo em partes de 500. Achado pela revisão de código da Fase 10.6 (`1.4.0-beta.6`), que corrigiu o mesmo ponto lá.
+
+### Testes
+- Limpar repetidos com 40 mil conteúdos pedidos de uma vez, nos grupos e na prévia (falhava antes da correção), e uma limpeza com 620 grupos, que passa pela leitura em partes: todos vão para a Lixeira e a cópia que fica, fica.
+
 ## [1.3.0-beta.11] — 2026-12-05 (pré-lançamento)
 
 Traz tudo da `1.3.0-beta.10` e as correções de uma revisão de código focada na segurança dos arquivos (cópia, Lixeira, migração do catálogo). Sem mudança no catálogo (continua na versão 11). Nenhuma delas aparece no uso normal: todas tratam de falhas (disco que sai, componente que cai, energia que acaba).

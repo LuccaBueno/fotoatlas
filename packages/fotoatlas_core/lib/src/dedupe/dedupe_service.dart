@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 
@@ -120,8 +121,10 @@ class DedupeService {
     final keep = rule ?? await keepRule();
     final source = await sources.byId(sourceId);
     final display = source == null || sources.accessRoot(source) == null ? null : sources.displayRoot(source);
-    final only = contentIds == null ? '' : 'AND ok.content_id IN (${contentIds.map((_) => '?').join(',')})';
-    final rows = await db
+    // Muitos conteúdos: filtra aqui, não no SQL (limite de variáveis do SQLite).
+    final inSql = contentIds != null && contentIds.length <= 500;
+    final only = inSql ? 'AND ok.content_id IN (${contentIds.map((_) => '?').join(',')})' : '';
+    final all = await db
         .customSelect(
           'WITH ok AS ($_okFiles AND fi.source_id = ?), dup AS (SELECT content_id FROM ok GROUP BY content_id '
           'HAVING COUNT(*) > 1) '
@@ -131,11 +134,18 @@ class DedupeService {
           'ORDER BY c.size_bytes DESC, ok.content_id, ok.rel_path',
           variables: [
             Variable.withString(sourceId),
-            for (final id in contentIds ?? const <int>{}) Variable.withInt(id),
+            if (inSql)
+              for (final id in contentIds) Variable.withInt(id),
           ],
           readsFrom: {db.fileInstances, db.contents, db.mediaMetadata},
         )
         .get();
+    final rows = contentIds == null || inSql
+        ? all
+        : [
+            for (final r in all)
+              if (contentIds.contains(r.read<int>('content_id'))) r,
+          ];
     final out = <DedupeGroup>[];
     List<DedupeCopy> copies = [];
     QueryRow? first;
@@ -331,17 +341,21 @@ class DedupeService {
     for (final r in preview.removals) {
       if (leaving.contains(r.keepInstanceId)) throw StateError('A cópia que fica não pode sair.');
     }
-    final contentIds = {for (final r in preview.removals) r.contentId};
-    final shas = {
+    final contentIds = {for (final r in preview.removals) r.contentId}.toList();
+    final shas = <int, Uint8List>{};
+    // Em lotes (limite de variáveis do SQLite).
+    for (var i = 0; i < contentIds.length; i += 500) {
+      final chunk = contentIds.sublist(i, math.min(i + 500, contentIds.length));
       for (final r
           in await db
               .customSelect(
-                'SELECT id, sha256 FROM contents WHERE id IN (${contentIds.map((_) => '?').join(',')})',
-                variables: [for (final id in contentIds) Variable.withInt(id)],
+                'SELECT id, sha256 FROM contents WHERE id IN (${chunk.map((_) => '?').join(',')})',
+                variables: [for (final id in chunk) Variable.withInt(id)],
               )
-              .get())
-        r.read<int>('id'): r.read<Uint8List>('sha256'),
-    };
+              .get()) {
+        shas[r.read<int>('id')] = r.read<Uint8List>('sha256');
+      }
+    }
     final ordered = [...preview.removals]..sort((a, b) => a.contentId.compareTo(b.contentId));
     final id = uuidV4();
     final now = nowMs();
