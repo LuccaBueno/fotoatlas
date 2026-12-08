@@ -21,6 +21,34 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 ### Corrigido (documentação)
 - O travamento de ~40 s da CI na `1.4.0-beta.6` **não** foi explicado pelas compilações da CLI dos testes, como estava escrito: na rodada da CI as 7 compilações terminaram 3 min antes do travamento. A investigação (ADR 0007, atualização de 2026-12-08) descartou trava no app, no helper, em arquivo e em porta; o que se viu foi lentidão da máquina inteira. A CLI continua compilada uma vez antes da suíte (menos carga), mas isso não é a correção da causa.
 
+## [1.3.0] — 2026-12-08 (ramo `release/1.3.x`)
+
+Versão estável com tudo o que foi testado nas `1.3.0-beta.1` a `beta.13` (Fase 9). É o mesmo programa da `1.3.0-beta.13`, só com o número de versão estável. Quem está na `1.2.2` ou numa beta da 1.3.0 recebe o aviso de versão nova.
+
+**Antes de atualizar:** o catálogo passa da versão 7 para a 11. O FotoAtlas guarda uma cópia do catálogo antigo antes de mudar (`pre-migracao-v7-<data>.db` e as seguintes), mas um catálogo aberto pela 1.3.0 não abre mais na 1.2.x. Nenhuma foto é alterada.
+
+### Novidades
+- **Fazer backup para um HD:** um assistente no Início que faz tudo em sequência e explica cada passo. Primeiro você escolhe para qual HD vai o backup (o último usado já vem escolhido; o disco do computador nunca aparece como destino). Depois escolhe de onde vêm as fotos — celular, pastas do computador (com atalhos para Imagens, Downloads e Área de Trabalho), outros HDs, pendrives ou cartões —, uma ou mais. O FotoAtlas conhece o HD inteiro, lê as origens, compara pelo conteúdo, mostra o que falta e copia só isso, conferindo cada cópia, até dizer "Sim, 100%". Dá para pausar e continuar depois, mesmo fechando o app. Nada é apagado da origem.
+- **Pergunte ao FotoAtlas** no "?" de cada tela: escreva uma dúvida e receba a resposta em linguagem simples, com um botão que leva à tela certa. Funciona sem internet. E a página **"O que o FotoAtlas faz (e o que nunca faz)"**.
+- **Fotos parecidas:** grupos de fotos diferentes que parecem a mesma (outro tamanho, mais clara, pequeno corte, em sequência), em três níveis — **Mesma foto (cópias)**, **Mesma cena** e **Todas, até as duvidosas** —, com **Comparar lado a lado** e o selo **Maior qualidade** (a original da câmera). São só sugestões: nada é apagado nem alterado.
+- **Limpar repetidos:** o mesmo arquivo guardado mais de uma vez no mesmo dispositivo. O FotoAtlas sugere qual cópia fica, mostra uma prévia e manda o resto para a **Lixeira do Windows** (dá para restaurar), conferindo o conteúdo antes. Uma cópia sempre fica, e nada é feito em celular, pendrive ou cartão.
+- **Mapa** na Biblioteca: as fotos com local, em grupos, funcionando **sem internet**; o mundo dá a volta para os lados e **Ver todos os locais** enquadra tudo. **Ver as fotos desta área** vira um filtro. O mapa online é opcional e vem desligado.
+- **RAW+JPEG e Live Photos como um item só** na Biblioteca. Copiar ou reorganizar leva todos os arquivos do item juntos. É só no catálogo: nenhum arquivo muda.
+- **Google Takeout:** os `.json` do Google Fotos dão a data e o local das fotos, só no catálogo, e o FotoAtlas extrai os zips do Takeout com a cópia segura (os zips nunca são apagados).
+- **Números clicáveis** no Início e nos dispositivos: "N sem backup" e os outros abrem a Biblioteca já filtrada.
+- **Prévia de cópia** avisa o que já tem cópia conferida no destino, oferece pular, e mostra o caminho completo e as pastas novas que vão ser criadas.
+
+### Corrigido
+- Cópia para um HD cadastrado inteiro que pausava como "disco desconectado" com o HD conectado (a tarefa pausada continua de onde parou, sem duplicar). "Disco desconectado" só quando ele saiu de verdade, e **Continuar** sempre diz o que aconteceu.
+- O componente que lê celulares volta sozinho depois de cair (também na `1.2.2`).
+- Mais segurança em falhas: a mudança do catálogo para a versão nova é feita de uma vez (se a energia acabar no meio, o catálogo antigo continua abrindo), e Limpar repetidos e a extração do Takeout pausam com o motivo quando o disco sai ou o componente não responde, sem perder nada.
+- Limpar repetidos com dezenas de milhares de grupos de uma vez não dá mais erro.
+- Mapa, rodapé da seleção, filtros Tipo e Dispositivo e a ordem das respostas do Pergunte ajustados nos testes de novembro e dezembro.
+
+### Testes
+- Cada correção vem com um teste que falhava antes dela. Os roteiros de teste manuais mais importantes rodam sozinhos na CI, com o app de verdade numa janela e capturas de tela de cada passo. A CI também roda nos ramos das versões estáveis.
+- A verificação de atualização foi conferida para a `1.2.2` e a `1.3.0-beta.13` instaladas: as duas encontram a `1.3.0`.
+
 ## [1.3.0-beta.13] — 2026-12-08 (pré-lançamento, ramo `release/1.3.x`)
 
 Traz tudo da `1.3.0-beta.12` e o passo 1 do assistente "Fazer backup para um HD" refeito, pedido no teste manual da beta.12 ("funciona, mas é muito confuso"). Só interface: sem mudança no catálogo (continua na versão 11) nem na cópia.
