@@ -58,6 +58,7 @@ export 'src/util/instance_lock.dart' show CatalogInUseException;
 export 'src/util/paths.dart';
 export 'src/update/update_check.dart';
 export 'src/update/update_download.dart';
+export 'src/platform/win32/known_folders.dart' show KnownFolder, knownFolderPath;
 export 'src/ops/copy_models.dart';
 export 'src/ops/copy_planner.dart' show FreeSpaceProbe, defaultReserveBytes, fat32MaxFileSize, isFat;
 export 'src/ops/copy_service.dart' show CopyService;

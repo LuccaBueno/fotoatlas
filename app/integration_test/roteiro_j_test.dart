@@ -335,9 +335,8 @@ void main() {
     await shot(tester, 'j4-ver-todos-os-locais-no-pacifico');
   });
 
-  testWidgets('j.9: passo 1 do backup — o destino sai das origens, pasta dentro do destino e disco do Windows', (
-    tester,
-  ) async {
+  testWidgets('j.9: passo 1 do backup em duas telas — primeiro o HD (sem o disco do Windows), depois as origens em '
+      'grupos (sem o HD escolhido, pasta dentro dele em cinza, disco do PC em "Avançado")', (tester) async {
     final w = (await tester.runAsync(
       () => DemoWorld.open(tester, [DemoWorld.hd, DemoWorld.destinoAgrupadas, DemoWorld.viagens]),
     ))!;
@@ -349,44 +348,68 @@ void main() {
     });
     final hd = w.sourceIds[DemoWorld.hd]!;
     final dest = w.sourceIds[DemoWorld.destinoAgrupadas]!;
+    final viagens = w.sourceIds[DemoWorld.viagens]!;
     await pumpDemoApp(tester, w, overrides: [backupFolderPickerProvider.overrideWithValue(() async => inside)]);
     await tapAndSettle(tester, find.text('Início').first);
     await tapAndSettle(tester, find.byKey(const ValueKey('home-backup')), 800);
-    await until(tester, find.byKey(ValueKey('pb-origin-$hd')));
+    await until(tester, find.byKey(const ValueKey('pb-no-system-dest')));
     ListTile tile(String key) => tester.widget<ListTile>(find.byKey(ValueKey(key)));
     bool checked(String key) =>
         tester.widget<Icon>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Icon)).first).icon ==
         Icons.check_box;
-
-    // Nada vem marcado.
-    for (final id in [hd, dest, w.sourceIds[DemoWorld.viagens]!, windowsId!]) {
-      expect(checked('pb-origin-$id'), isFalse, reason: id);
+    final next = find.byKey(const ValueKey('backup-next'));
+    String? why() {
+      final f = find.byKey(const ValueKey('backup-next-why'));
+      return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
     }
-    // O disco do Windows não é destino (e diz por quê); como origem, avisa.
-    expect(find.byKey(ValueKey('pb-hd-$windowsId')), findsNothing);
-    expect(find.byKey(const ValueKey('pb-no-system-dest')), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.byKey(ValueKey('pb-origin-$windowsId-note'))).data,
-      contains('Escolher uma pasta…'),
-    );
-    await shot(tester, 'j9-nada-marcado-disco-do-windows');
 
-    // "HD" como origem e depois como destino: sai das origens, sem erro no rodapé.
-    await tapAndSettle(tester, find.byKey(ValueKey('pb-origin-$hd')));
-    expect(checked('pb-origin-$hd'), isTrue);
+    // 1a) Para qual HD: o disco do Windows não aparece, e o Continuar cinza diz por quê.
+    expect(find.text('Passo 1 de 7: Para qual HD vai o backup?'), findsOneWidget);
+    expect(find.byKey(ValueKey('pb-hd-$windowsId')), findsNothing);
+    expect(find.textContaining('Unidade sem nome'), findsNothing);
+    expect(find.byKey(ValueKey('pb-origin-$viagens')), findsNothing, reason: 'origens só na tela seguinte');
+    expect(tester.widget<FilledButton>(next).onPressed, isNull);
+    expect(why(), 'Escolha para qual HD vai o backup');
+    await shot(tester, 'j9-para-qual-hd');
+    // As pastas da demonstração nunca receberam cópia: ficam em "Outros lugares (avançado)".
+    await tapAndSettle(tester, find.byKey(const ValueKey('pb-hd-advanced')));
     await tester.ensureVisible(find.byKey(ValueKey('pb-hd-$hd')));
     await tapAndSettle(tester, find.byKey(ValueKey('pb-hd-$hd')));
-    expect(checked('pb-origin-$hd'), isFalse);
-    expect(tile('pb-origin-$hd').enabled, isFalse);
+    expect(find.byKey(ValueKey('pb-hd-$windowsId')), findsNothing);
+    await tester.ensureVisible(next);
+    await tapAndSettle(tester, next, 800);
+
+    // 1b) De onde vêm as fotos: grupos, sem o HD escolhido, nada marcado.
+    expect(find.text('Passo 2 de 7: De onde vêm as fotos?'), findsOneWidget);
+    for (final g in ['Celular', 'Pastas do computador', 'Outros HDs e pendrives']) {
+      expect(find.text(g), findsOneWidget, reason: g);
+    }
+    expect(find.byKey(ValueKey('pb-origin-$hd')), findsNothing, reason: 'o HD escolhido não aparece');
+    for (final id in [dest, viagens]) {
+      expect(tile('pb-origin-$id').enabled, isTrue, reason: id);
+      expect(checked('pb-origin-$id'), isFalse, reason: id);
+    }
+    for (final (_, path) in w.shortcuts) {
+      expect(find.byKey(ValueKey('pb-origin-dir:$path')), findsOneWidget, reason: path);
+    }
+    expect(why(), 'Escolha pelo menos uma origem');
+    // O disco do computador inteiro fica escondido em "Avançado"; aberto, aparece em cinza (o HD fica dentro dele).
+    expect(find.byKey(ValueKey('pb-origin-$windowsId')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('pb-origin-advanced')));
+    await tapAndSettle(tester, find.byKey(const ValueKey('pb-origin-advanced')));
+    await tester.ensureVisible(find.byKey(ValueKey('pb-origin-$windowsId')));
     expect(
-      find.descendant(of: find.byKey(ValueKey('pb-origin-$hd')), matching: find.textContaining('é o destino')),
+      find.descendant(of: find.byKey(ValueKey('pb-origin-$windowsId')), matching: find.text('Este computador (C:)')),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('pb-same-place')), findsNothing);
-    await tester.ensureVisible(find.byKey(ValueKey('pb-origin-$hd')));
-    await shot(tester, 'j9-hd-destino-sai-das-origens');
+    expect(tile('pb-origin-$windowsId').enabled, isFalse);
+    expect(
+      tester.widget<Text>(find.byKey(ValueKey('pb-origin-$windowsId-note'))).data,
+      'O HD do backup fica dentro dela',
+    );
+    await shot(tester, 'j9-de-onde-vem-as-fotos');
 
-    // "Escolher uma pasta…" › HD\Backup do celular: desligada, com o motivo nela.
+    // "Escolher outra pasta…" › HD\Backup do celular: cinza, com o motivo curto em texto normal.
     await tester.ensureVisible(find.byKey(const ValueKey('pb-pick-folder')));
     await tapAndSettle(tester, find.byKey(const ValueKey('pb-pick-folder')), 1500);
     // Ainda não cadastrada (só ao continuar): a chave é o caminho escolhido.
@@ -395,20 +418,24 @@ void main() {
     await until(tester, insideTile);
     expect(tile('pb-origin-$insideId').enabled, isFalse);
     expect(checked('pb-origin-$insideId'), isFalse);
-    expect(
-      find.descendant(of: insideTile, matching: find.textContaining('fica dentro do HD de destino')),
-      findsOneWidget,
-    );
+    final note = tester.widget<Text>(find.byKey(ValueKey('pb-origin-$insideId-note')));
+    expect(note.data, 'Fica dentro do HD do backup');
+    expect(note.style?.color, isNull, reason: 'texto normal, não vermelho');
     await tester.ensureVisible(insideTile);
-    await shot(tester, 'j9-pasta-dentro-do-destino');
+    await shot(tester, 'j9-pasta-dentro-do-destino-em-cinza');
 
-    // Outro destino: os dois voltam a poder ser marcados, sem virem marcados.
+    // Voltar e escolher outro destino: o "HD" e a pasta voltam a poder ser marcados, sem virem marcados.
+    await tester.ensureVisible(find.byKey(const ValueKey('backup-back')));
+    await tapAndSettle(tester, find.byKey(const ValueKey('backup-back')));
     await tester.ensureVisible(find.byKey(ValueKey('pb-hd-$dest')));
     await tapAndSettle(tester, find.byKey(ValueKey('pb-hd-$dest')));
+    await tester.ensureVisible(next);
+    await tapAndSettle(tester, next, 800);
     for (final id in [hd, insideId]) {
       expect(tile('pb-origin-$id').enabled, isTrue, reason: id);
       expect(checked('pb-origin-$id'), isFalse, reason: id);
     }
+    expect(find.byKey(ValueKey('pb-origin-$dest')), findsNothing);
     await tester.ensureVisible(find.byKey(ValueKey('pb-origin-$hd')));
     await shot(tester, 'j9-outro-destino-origens-de-volta');
   });
@@ -422,8 +449,9 @@ void main() {
     await pumpDemoApp(tester, w);
     await tapAndSettle(tester, find.text('Início').first);
     await tapAndSettle(tester, find.byKey(const ValueKey('home-backup')), 800);
-    await until(tester, find.byKey(ValueKey('pb-origin-$origin')));
-    await tapAndSettle(tester, find.byKey(ValueKey('pb-origin-$origin')));
+    // Passo 1: o HD (a pasta "HD" da demonstração fica em "Outros lugares (avançado)").
+    await until(tester, find.byKey(const ValueKey('pb-hd-advanced')));
+    await tapAndSettle(tester, find.byKey(const ValueKey('pb-hd-advanced')));
     await tester.ensureVisible(find.byKey(ValueKey('pb-hd-$hd')));
     await tapAndSettle(tester, find.byKey(ValueKey('pb-hd-$hd')));
     final next = find.byKey(const ValueKey('backup-next'));
@@ -437,7 +465,11 @@ void main() {
       await tapAndSettle(tester, next, 800);
     }
 
-    await goOn('passo 1');
+    await goOn('passo 1: HD');
+    await until(tester, find.byKey(ValueKey('pb-origin-$origin')));
+    await tester.ensureVisible(find.byKey(ValueKey('pb-origin-$origin')));
+    await tapAndSettle(tester, find.byKey(ValueKey('pb-origin-$origin')));
+    await goOn('passo 1: origens');
     await goOn('passo 2: HD já escaneado inteiro');
     // Passo 3: a origem é lida e conferida de novo nesta sessão (botão Ler).
     final read = find.byKey(ValueKey('pb-scan-$origin'));

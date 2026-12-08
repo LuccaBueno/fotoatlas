@@ -27,9 +27,26 @@ final backupFolderPickerProvider = Provider<Future<String?> Function()>(
       () => getDirectoryPath(confirmButtonText: 'Escolher esta pasta'),
 );
 
-/// Os passos, em palavras simples.
+/// Atalhos de "Pastas do computador" (Imagens, Downloads, Área de Trabalho),
+/// pelo caminho que o Windows informa (trocado nos testes). Só o caminho: a
+/// pasta só é lida se a pessoa marcar e continuar.
+final backupShortcutsProvider = Provider<List<(String, String)>>(
+  (ref) => [
+    for (final (folder, name) in const [
+      (KnownFolder.pictures, 'Imagens'),
+      (KnownFolder.downloads, 'Downloads'),
+      (KnownFolder.desktop, 'Área de Trabalho'),
+    ])
+      if (knownFolderPath(folder) case final path?) (name, path),
+  ],
+);
+
+/// Os passos, em palavras simples. O passo 1 da sessão salva (`step` 0) são
+/// as duas primeiras telas: o HD e as origens (a numeração salva não mudou,
+/// para continuar um backup começado numa versão anterior).
 const backupSteps = [
-  'Escolher as origens e o HD',
+  'Para qual HD vai o backup?',
+  'De onde vêm as fotos?',
   'Conhecer o HD inteiro',
   'Ler as origens',
   'Comparar',
@@ -90,6 +107,58 @@ String? sameLocationProblem({
   return null;
 }
 
+/// Motivo curto de [sameLocationShort] quando a origem é o próprio HD (ela nem
+/// aparece entre as origens).
+const sameLocationSame = 'É o HD do backup';
+
+/// O motivo de [sameLocationProblem], curto, para mostrar no próprio item.
+String? sameLocationShort({required String? originPath, required String? hdPath}) {
+  if (originPath == null || hdPath == null) return null;
+  final o = _normPath(originPath), h = _normPath(hdPath);
+  if (o == h) return sameLocationSame;
+  if (o.startsWith(h)) return 'Fica dentro do HD do backup';
+  if (h.startsWith(o)) return 'O HD do backup fica dentro dela';
+  return null;
+}
+
+/// "Este computador (C:)", "Backup (E:)", "Pendrive (F:)": nunca "Unidade sem nome".
+String friendlyDriveName({required String? mount, String? label, required String kind, bool system = false}) {
+  // Unidade montada numa pasta (sem letra): o caminho, encurtado.
+  final letter = mount == null
+      ? ''
+      : RegExp(r'^[a-zA-Z]:\\?$').hasMatch(mount)
+      ? ' (${mount.replaceAll(r'\', '')})'
+      : ' (${shortPath(mount, max: 32)})';
+  if (system) return 'Este computador$letter';
+  if (label != null && label.trim().isNotEmpty) return '${label.trim()}$letter';
+  final what = switch (kind) {
+    'usb_stick' => 'Pendrive',
+    'memory_card' => 'Cartão de memória',
+    'internal' => 'Disco',
+    _ => 'HD externo',
+  };
+  return '$what$letter';
+}
+
+/// Caminho encurtado para caber na tela (`C:\…\Fotos\2024`): a unidade e o
+/// fim do caminho, com no máximo [max] caracteres. O completo vai no tooltip.
+String shortPath(String path, {int max = 48}) {
+  if (path.length <= max) return path;
+  final parts = path.split(r'\').where((s) => s.isNotEmpty).toList();
+  if (parts.length >= 2) {
+    final head = parts.first;
+    var tail = parts.last;
+    for (var i = parts.length - 2; i > 0; i--) {
+      final longer = '${parts[i]}\\$tail';
+      if (head.length + 3 + longer.length > max) break;
+      tail = longer;
+    }
+    final out = '$head\\…\\$tail';
+    if (out.length <= max) return out;
+  }
+  return '…${path.substring(path.length - max + 1)}';
+}
+
 /// Uma escolha do passo 1: fonte cadastrada (id), `dev:<id>` (celular a
 /// cadastrar), `vol:<letra>` (unidade a cadastrar) ou `dir:<caminho>` (pasta a
 /// cadastrar).
@@ -124,6 +193,14 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
   final List<String> _originChoices = [];
   final List<String> _pickedFolders = [];
   String? _hdChoice;
+
+  /// Passo 1: `false` = "Para qual HD vai o backup?", `true` = "De onde vêm as fotos?".
+  bool _originsPage = false;
+
+  /// O último destino usado já veio escolhido (uma vez só).
+  bool _hdDefaulted = false;
+  bool _showHdAdvanced = false;
+  bool _showSystemDisk = false;
   List<(DeviceInfo, String?)>? _devices;
   List<(VolumeInfo, String?)>? _drives;
   bool _phoneHelp = false;
@@ -208,9 +285,14 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
     ref.invalidate(backupSessionProvider);
   }
 
+  /// O passo na lista da tela (o passo 1 salvo são duas telas).
+  int get _shown => _step == 0 ? (_originsPage ? 1 : 0) : _step + 1;
+
   Future<void> _go(int step) async {
     setState(() {
       _step = step;
+      // Voltar ao passo 1 cai nas origens (o HD continua escolhido).
+      if (step == 0) _originsPage = true;
       _error = null;
     });
     if (step == 4) _suggestFolders();
@@ -412,7 +494,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _StepList(current: _step),
+                  _StepList(current: _shown),
                   const VerticalDivider(width: 1),
                   Expanded(
                     child: Padding(
@@ -424,7 +506,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'Passo ${_step + 1} de ${backupSteps.length}: ${backupSteps[_step]}',
+                                  'Passo ${_shown + 1} de ${backupSteps.length}: ${backupSteps[_shown]}',
                                   key: const ValueKey('backup-title'),
                                   style: theme.textTheme.titleLarge,
                                 ),
@@ -470,17 +552,77 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
         _ => _copyStep(context, origins, hd),
       };
 
-  Widget _nav({VoidCallback? next, String nextLabel = 'Continuar', bool back = true}) => Padding(
+  /// Volta um passo (no passo 1: de "De onde vêm as fotos?" para "Para qual HD").
+  void _back() {
+    if (_step == 0) {
+      setState(() => _originsPage = false);
+      return;
+    }
+    _go(_step - 1);
+  }
+
+  /// Rodapé com Voltar e Continuar. Com o Continuar desligado, [why] diz por quê.
+  Widget _nav({VoidCallback? next, String nextLabel = 'Continuar', bool back = true, String? why}) => Padding(
     padding: const EdgeInsets.only(top: 24),
     child: Row(
       children: [
-        if (back && _step > 0)
-          TextButton(key: const ValueKey('backup-back'), onPressed: () => _go(_step - 1), child: const Text('Voltar')),
+        if (back && (_step > 0 || _originsPage))
+          TextButton(key: const ValueKey('backup-back'), onPressed: _back, child: const Text('Voltar')),
         const Spacer(),
+        if (next == null && why != null)
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 12, right: 12),
+              child: Text(
+                why,
+                key: const ValueKey('backup-next-why'),
+                textAlign: TextAlign.end,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          ),
         FilledButton(key: const ValueKey('backup-next'), onPressed: next, child: Text(nextLabel)),
       ],
     ),
   );
+
+  /// A unidade (`C:\`) onde fica [path]; `null` = caminho sem letra (rede).
+  static String? _rootOf(String? path) {
+    if (path == null || !RegExp(r'^[a-zA-Z]:').hasMatch(path)) return null;
+    return '${path.substring(0, 2).toUpperCase()}\\';
+  }
+
+  VolumeInfo? _volumeAt(String? root) {
+    if (root == null) return null;
+    for (final (v, _) in _drives ?? const <(VolumeInfo, String?)>[]) {
+      if (v.displayMount != null && _normPath(v.displayMount!) == _normPath(root)) return v;
+    }
+    return null;
+  }
+
+  /// Disco interno conhecido (não é HD externo, pendrive nem cartão). Sem a
+  /// informação do disco (sem o helper), não dá para saber: conta como HD.
+  static bool _knownInternal(VolumeInfo v) => SourcesService.kindForVolume(v) == 'internal' && v.primaryDisk != null;
+
+  /// [path] fica no disco do computador (o do Windows ou outro disco interno).
+  bool _onComputer(String? path) {
+    final root = _rootOf(path);
+    if (root == null) return false;
+    if (_isSystemMount(root)) return true;
+    final v = _volumeAt(root);
+    return v != null && _knownInternal(v);
+  }
+
+  /// Nome amigável de uma fonte cadastrada ("Este computador (C:)" para o disco
+  /// do Windows inteiro; a letra junto do nome de uma unidade inteira).
+  String _sourceTitle(SourceView s) {
+    if (s.isPhone || s.rootRelPath.isNotEmpty) return s.name;
+    final mount = s.mountPath;
+    if (_isSystemMount(mount)) return friendlyDriveName(mount: mount, kind: s.kind, system: true);
+    if (mount == null) return s.name;
+    final letter = mount.replaceAll(r'\', '');
+    return s.name.contains(letter) ? s.name : '${s.name} ($letter)';
+  }
 
   /// Nome e caminho de uma escolha do passo 1.
   _Choice? _describe(String key, List<SourceView> sources) {
@@ -491,53 +633,60 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
     if (key.startsWith('vol:')) {
       final mount = key.substring(4);
       final v = (_drives ?? const []).where((x) => x.$1.displayMount == mount).firstOrNull?.$1;
-      return _Choice(key, v?.label?.isNotEmpty == true ? '${v!.label} ($mount)' : 'Unidade ($mount)', mount);
+      return _Choice(
+        key,
+        friendlyDriveName(
+          mount: mount,
+          label: v?.label,
+          kind: v == null ? 'external_hd' : SourcesService.kindForVolume(v),
+          system: _isSystemMount(mount),
+        ),
+        mount,
+      );
     }
     if (key.startsWith('dir:')) {
       final path = key.substring(4);
       return _Choice(key, path, path);
     }
     final s = sources.where((x) => x.id == key).firstOrNull;
-    return s == null ? null : _Choice(key, s.name, s.isPhone ? null : s.displayPath, isPhone: s.isPhone);
-  }
-
-  /// Problemas de origem no mesmo lugar do destino (passo 1).
-  List<String> _sameLocationProblems(List<SourceView> sources) {
-    final hdKey = _hdChoice;
-    final hd = hdKey == null ? null : _describe(hdKey, sources);
-    if (hd == null) return const [];
-    return [
-      for (final key in _originChoices)
-        if (_describe(key, sources) case final o?)
-          ?sameLocationProblem(
-            originName: o.name,
-            originPath: o.path,
-            hdName: hd.name,
-            hdPath: hd.path,
-            sameDevice: key == hdKey,
-          ),
-    ];
+    return s == null ? null : _Choice(key, _sourceTitle(s), s.isPhone ? null : s.displayPath, isPhone: s.isPhone);
   }
 
   void _toggleOrigin(String key) => setState(() {
     if (!_originChoices.remove(key)) _originChoices.add(key);
   });
 
-  /// Escolhe o HD de destino: ele sai das origens, e também o que fica dentro
-  /// dele (nunca ficam marcados ao mesmo tempo). Trocar de HD reavalia tudo.
+  /// Escolhe o HD do backup: o que não pode mais ser origem (ele mesmo e o que
+  /// fica dentro dele) sai das origens marcadas.
   void _chooseHd(String key, List<SourceView> sources) => setState(() {
     _hdChoice = key;
-    _originChoices.removeWhere((k) => k == key || _originProblem(k, sources) != null);
+    _originChoices.removeWhere((k) => k == key || _originBlock(k, sources) != null);
   });
 
-  /// Por que [key] não pode ser origem com o HD escolhido agora (`null` =
-  /// pode). O próprio HD não entra aqui: ele aparece como "é o destino".
+  /// Por que [key] não pode ser origem com o HD escolhido agora, com o motivo
+  /// completo (`null` = pode).
   String? _originProblem(String key, List<SourceView> sources) {
     final hdKey = _hdChoice;
-    if (hdKey == null || key == hdKey) return null;
+    if (hdKey == null) return null;
     final hd = _describe(hdKey, sources), o = _describe(key, sources);
     if (hd == null || o == null) return null;
-    return sameLocationProblem(originName: o.name, originPath: o.path, hdName: hd.name, hdPath: hd.path);
+    return sameLocationProblem(
+      originName: o.name,
+      originPath: o.path,
+      hdName: hd.name,
+      hdPath: hd.path,
+      sameDevice: key == hdKey,
+    );
+  }
+
+  /// O mesmo motivo, curto, para mostrar no item (`null` = pode ser origem).
+  String? _originBlock(String key, List<SourceView> sources) {
+    final hdKey = _hdChoice;
+    if (hdKey == null) return null;
+    if (key == hdKey) return sameLocationSame;
+    final hd = _describe(hdKey, sources), o = _describe(key, sources);
+    if (hd == null || o == null) return null;
+    return sameLocationShort(originPath: o.path, hdPath: hd.path);
   }
 
   /// `C:\` (a unidade do Windows): pelo aviso do sistema ou, sem ele, pela
@@ -554,55 +703,73 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
   Future<void> _pickFolder(List<SourceView> sources) async {
     final path = await ref.read(backupFolderPickerProvider)();
     if (path == null || !mounted) return;
-    // Uma pasta (ou unidade) já cadastrada é escolhida pelo cadastro dela.
+    final norm = _normPath(path);
+    // Uma pasta (ou unidade) já cadastrada é escolhida pelo cadastro dela; a
+    // raiz de uma unidade ainda não cadastrada, pela unidade; um atalho, pelo
+    // atalho (nada aparece duas vezes).
     final registered = sources
-        .where((s) => !s.isPhone && s.displayPath != null && _normPath(s.displayPath!) == _normPath(path))
+        .where((s) => !s.isPhone && s.displayPath != null && _normPath(s.displayPath!) == norm)
         .firstOrNull;
-    final key = registered?.id ?? 'dir:$path';
+    final drive = _volumeAt(_rootOf(path));
+    final isDriveRoot = drive != null && _normPath(_rootOf(path)!) == norm;
+    final shortcut = ref.read(backupShortcutsProvider).where((s) => _normPath(s.$2) == norm).firstOrNull;
+    final key = registered?.id ?? (isDriveRoot ? 'vol:${drive.displayMount}' : 'dir:${shortcut?.$2 ?? path}');
     setState(() {
-      if (registered == null && !_pickedFolders.contains(path)) _pickedFolders.add(path);
-      // O destino (ou algo dentro dele) aparece na lista, desligado e com o motivo.
-      if (!_originChoices.contains(key) && key != _hdChoice && _originProblem(key, sources) == null) {
-        _originChoices.add(key);
+      if (key == 'dir:$path' && shortcut == null && !_pickedFolders.contains(path)) _pickedFolders.add(path);
+      if (_isSystemMount(path) || (registered != null && _isWholeSystemDisk(registered))) {
+        _showSystemDisk = true;
       }
+      // O HD do backup (ou algo dentro dele) aparece desligado, com o motivo.
+      if (!_originChoices.contains(key) && _originBlock(key, sources) == null) _originChoices.add(key);
     });
   }
 
-  // 1) Escolher as origens e o HD: o que está conectado agora (cadastrado ou não).
-  Widget _chooseStep(BuildContext context, List<SourceView> sources) {
+  bool _isWholeSystemDisk(SourceView s) => !s.isPhone && s.rootRelPath.isEmpty && _isSystemMount(s.mountPath);
+
+  /// Destinos que já receberam uma cópia, do mais recente para o mais antigo
+  /// (o de um backup vem antes).
+  List<String> _usedDestinations() {
+    final ops = [...ref.watch(operationsProvider).value ?? const <OperationView>[]]
+      ..sort((a, b) {
+        final backup = (b.origin == 'backup' ? 1 : 0) - (a.origin == 'backup' ? 1 : 0);
+        return backup != 0 ? backup : b.createdAt.compareTo(a.createdAt);
+      });
+    return {
+      for (final o in ops)
+        if (o.kind == 'copy' && o.destSourceId != null) o.destSourceId!,
+    }.toList();
+  }
+
+  // Um item do passo 1. Indisponível = cinza, com o motivo curto em texto
+  // normal (vermelho parecia erro); [tooltip] mostra o caminho ou o motivo inteiro.
+  Widget _option(
+    BuildContext context, {
+    required String key,
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required bool enabled,
+    required VoidCallback onTap,
+    bool multi = false,
+    IconData? icon,
+    String? note,
+    bool warn = false,
+    String? tooltip,
+  }) {
     final theme = Theme.of(context);
-    final devices = _devices ?? const <(DeviceInfo, String?)>[];
-    final drives = _drives ?? const <(VolumeInfo, String?)>[];
-    final phones = sources.where((s) => s.isPhone).toList();
-    final disks = sources.where((s) => !s.isPhone && s.rootRelPath.isEmpty).toList();
-    final folders = sources.where((s) => !s.isPhone && s.rootRelPath.isNotEmpty).toList();
-    final newDrives = [
-      for (final (v, sid) in drives)
-        if (sid == null && !v.isSystem && v.displayMount != null) v,
-    ];
-    Widget option({
-      required String key,
-      required String title,
-      required String subtitle,
-      required bool selected,
-      required bool enabled,
-      required VoidCallback onTap,
-      bool multi = false,
-      IconData? icon,
-      String? note,
-      Color? noteColor,
-    }) => Card(
-      color: selected ? theme.colorScheme.primaryContainer : null,
+    final on = selected && enabled;
+    return Card(
+      color: on ? theme.colorScheme.primaryContainer : null,
       child: ListTile(
         key: ValueKey(key),
         enabled: enabled,
         leading: Icon(
           multi
-              ? (selected ? Icons.check_box : Icons.check_box_outline_blank)
-              : (selected ? Icons.radio_button_checked : Icons.radio_button_off),
+              ? (on ? Icons.check_box : Icons.check_box_outline_blank)
+              : (on ? Icons.radio_button_checked : Icons.radio_button_off),
         ),
         trailing: icon == null ? null : Icon(icon),
-        title: Text(title),
+        title: tooltip == null ? Text(title) : Tooltip(message: tooltip, child: Text(title)),
         subtitle: note == null
             ? Text(subtitle)
             : Column(
@@ -612,138 +779,337 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
                   Text(
                     note,
                     key: ValueKey('$key-note'),
-                    style: TextStyle(color: noteColor),
+                    style: warn && enabled ? TextStyle(color: StatusColors.of(context).attention) : null,
                   ),
                 ],
               ),
         onTap: enabled ? onTap : null,
       ),
     );
-    String connected(SourceView s) => s.isConnected
-        ? 'Conectado${s.freeBytes == null || s.isPhone ? '' : ' · ${formatBytes(s.freeBytes)} livres'}'
-        : 'Desconectado — conecte para escolher';
-    const wholeSystemDisk =
-        'Vai ler o disco do Windows inteiro (pode levar horas e inclui arquivos do sistema). Prefira '
-        '"Escolher uma pasta…", como Imagens ou Área de Trabalho.';
-    // Uma origem que é o destino, ou fica dentro dele, aparece desligada com
-    // o motivo nela mesma (antes vinha marcada e o erro ficava no rodapé).
-    Widget originOption({
-      required String key,
-      required String title,
-      required String subtitle,
-      required bool available,
-      required IconData icon,
-      String? warning,
-    }) {
-      final isDest = key == _hdChoice;
-      final problem = _originProblem(key, sources);
-      return option(
-        key: 'pb-origin-$key',
-        title: title,
-        subtitle: isDest ? '$subtitle · é o destino' : subtitle,
-        selected: !isDest && problem == null && _originChoices.contains(key),
-        enabled: available && !isDest && problem == null,
-        onTap: () => _toggleOrigin(key),
-        multi: true,
-        icon: icon,
-        note: isDest ? 'É o HD de destino: não pode ser origem do mesmo backup.' : problem ?? warning,
-        noteColor: isDest || problem != null ? theme.colorScheme.error : StatusColors.of(context).attention,
-      );
-    }
+  }
 
-    Widget registeredOrigin(SourceView s) => originOption(
-      key: s.id,
-      title: s.name,
-      subtitle: [
-        sourceKindLabel(s.kind),
-        if (s.displayPath != null && s.kind == 'folder') s.displayPath!,
-        connected(s),
-      ].join(' · '),
-      available: s.isConnected,
-      icon: sourceKindIcon(s.kind),
-      warning: !s.isPhone && s.rootRelPath.isEmpty && _isSystemMount(s.mountPath) ? wholeSystemDisk : null,
-    );
-    Widget newDrive(VolumeInfo v, {required bool origin}) {
-      final kind = SourcesService.kindForVolume(v);
-      final key = 'vol:${v.displayMount}';
-      final title = '${v.label?.isNotEmpty == true ? v.label : 'Unidade sem nome'} (${v.displayMount})';
-      final subtitle =
-          '${sourceKindLabel(kind)} · Conectado — vai ser cadastrado agora · ${formatBytes(v.freeBytes)} livres';
-      if (origin) {
-        return originOption(key: key, title: title, subtitle: subtitle, available: true, icon: sourceKindIcon(kind));
+  String _connected(SourceView s) => s.isConnected
+      ? 'Conectado${s.freeBytes == null || s.isPhone ? '' : ' · ${formatBytes(s.freeBytes)} livres'}'
+      : 'Desconectado';
+
+  Widget _refreshButton() => TextButton.icon(
+    key: const ValueKey('pb-refresh'),
+    onPressed: _refreshConnected,
+    icon: const Icon(Icons.refresh),
+    label: const Text('Procurar de novo'),
+  );
+
+  Widget _intro(String text) => Row(
+    children: [
+      Expanded(child: Text(text)),
+      _refreshButton(),
+    ],
+  );
+
+  Widget _group(BuildContext context, String title, {Key? key}) => Padding(
+    key: key,
+    padding: const EdgeInsets.only(top: 12, bottom: 4),
+    child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+  );
+
+  Widget _chooseStep(BuildContext context, List<SourceView> sources) =>
+      _originsPage ? _chooseOriginsPage(context, sources) : _chooseHdPage(context, sources);
+
+  // 1a) Para qual HD vai o backup: HDs externos, pendrives e cartões (e pastas
+  // que já receberam uma cópia). O disco do Windows (C:\) nunca aparece: se ele
+  // falha, leva o backup junto.
+  Widget _chooseHdPage(BuildContext context, List<SourceView> sources) {
+    final theme = Theme.of(context);
+    final used = _usedDestinations();
+    final main = <Widget>[], advanced = <Widget>[];
+    final eligible = <String, bool>{}; // chave → conectado
+    String? lastUsed;
+    for (final id in used) {
+      final s = sources.where((x) => x.id == id).firstOrNull;
+      if (s != null && !s.isPhone && !_isWholeSystemDisk(s)) {
+        lastUsed = id;
+        break;
       }
-      return option(
+    }
+    Widget hdOption(
+      String key,
+      String title,
+      String subtitle,
+      IconData icon, {
+      bool connected = true,
+      String? tooltip,
+    }) {
+      eligible[key] = connected;
+      return _option(
+        context,
         key: 'pb-hd-$key',
         title: title,
-        subtitle: subtitle,
+        subtitle: [subtitle, if (key == lastUsed) 'usado no último backup'].join(' · '),
         selected: _hdChoice == key,
-        enabled: true,
+        enabled: connected,
         onTap: () => _chooseHd(key, sources),
-        icon: sourceKindIcon(kind),
+        icon: icon,
+        note: connected ? null : 'Desconectado — conecte para escolher',
+        tooltip: tooltip,
       );
     }
 
-    final phoneOptions = <Widget>[
-      for (final s in phones) registeredOrigin(s),
-      for (final (d, sid) in devices)
-        if (sid == null)
-          option(
-            key: 'pb-origin-dev:${d.deviceId}',
-            title: '${d.friendlyName}${d.simulated ? ' (simulado)' : ''}',
-            subtitle: d.status == 'ok'
-                ? 'Celular · Conectado — vai ser cadastrado agora'
-                : 'Celular · ${phoneStatusMessage(d) ?? d.status}',
-            selected: _originChoices.contains('dev:${d.deviceId}'),
-            enabled: d.status == 'ok',
-            onTap: () => _toggleOrigin('dev:${d.deviceId}'),
-            multi: true,
-            icon: Icons.smartphone,
-          ),
-    ];
-    final problems = _sameLocationProblems(sources);
-    // O destino é um HD (ou uma pasta cadastrada nele, como na demonstração).
-    // O disco do Windows inteiro (C:\) não é destino de backup: se ele falha,
-    // leva as fotos junto, e ele mistura as fotos com o sistema.
-    final hdOptions = <Widget>[
-      for (final s in [...disks, ...folders])
-        if (!(s.rootRelPath.isEmpty && _isSystemMount(s.mountPath)))
-          option(
-            key: 'pb-hd-${s.id}',
-            title: s.name,
-            subtitle: [if (s.kind == 'folder' && s.displayPath != null) s.displayPath!, connected(s)].join(' · '),
-            selected: _hdChoice == s.id,
-            enabled: s.isConnected,
-            onTap: () => _chooseHd(s.id, sources),
-            icon: sourceKindIcon(s.kind),
-          ),
-      for (final v in newDrives) newDrive(v, origin: false),
-    ];
-    final systemDisk = disks.any((s) => _isSystemMount(s.mountPath));
+    for (final s in sources) {
+      if (s.isPhone || _isWholeSystemDisk(s)) continue;
+      final whole = s.rootRelPath.isEmpty;
+      final path = s.displayPath;
+      final title = whole ? _sourceTitle(s) : s.name;
+      final where = whole ? sourceKindLabel(s.kind) : 'Pasta · ${shortPath(path ?? s.name)}';
+      final option = hdOption(
+        s.id,
+        title,
+        [where, if (s.isConnected) _connected(s)].join(' · '),
+        sourceKindIcon(s.kind),
+        connected: s.isConnected,
+        tooltip: whole ? null : path,
+      );
+      // Unidade inteira: vai na lista principal, menos um disco interno
+      // conhecido; pasta: só se já recebeu uma cópia.
+      final v = whole ? _volumeAt(_rootOf(s.mountPath)) : null;
+      final internal = v != null ? _knownInternal(v) : s.kind == 'internal';
+      final isMain = used.contains(s.id) || (whole && !internal);
+      (isMain ? main : advanced).add(option);
+      if (!isMain && s.id == _hdChoice) _showHdAdvanced = true;
+    }
+    for (final (v, sid) in _drives ?? const <(VolumeInfo, String?)>[]) {
+      final mount = v.displayMount;
+      if (sid != null || mount == null || v.isSystem || _isSystemMount(mount)) continue;
+      final kind = SourcesService.kindForVolume(v);
+      final option = hdOption(
+        'vol:$mount',
+        friendlyDriveName(mount: mount, label: v.label, kind: kind),
+        '${sourceKindLabel(kind)} · ${formatBytes(v.freeBytes)} livres · vai ser cadastrado ao continuar',
+        sourceKindIcon(kind),
+      );
+      (_knownInternal(v) ? advanced : main).add(option);
+      if (_knownInternal(v) && _hdChoice == 'vol:$mount') _showHdAdvanced = true;
+    }
+    // Uma vez só: o último destino já vem escolhido, se estiver conectado.
+    if (!_hdDefaulted && ref.watch(operationsProvider).hasValue && _drives != null) {
+      _hdDefaulted = true;
+      if (_hdChoice == null && lastUsed != null && eligible[lastUsed] == true) {
+        final last = lastUsed;
+        // Os itens desta tela já foram montados: marca no próximo quadro.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _hdChoice == null) setState(() => _hdChoice = last);
+        });
+      }
+    }
+    final chosen = _hdChoice != null && eligible[_hdChoice] == true;
+    final system = systemDrive.replaceAll(r'\', '');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Escolha de onde vêm as fotos (uma ou mais origens: celular, pasta do PC, outro HD, pendrive ou '
-                'cartão) e o HD onde elas vão ficar guardadas. Aparece o que está conectado agora; o que ainda não '
-                'foi cadastrado é cadastrado ao continuar.',
-              ),
-            ),
-            TextButton.icon(
-              key: const ValueKey('pb-refresh'),
-              onPressed: _refreshConnected,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Procurar de novo'),
-            ),
-          ],
+        _intro(
+          'Escolha onde o backup vai ficar: um HD externo, pendrive ou cartão — fora do computador. Se o computador '
+          'quebrar, as fotos continuam no HD.',
         ),
-        const SizedBox(height: 16),
-        Text('De onde vêm as fotos', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Text('Celulares', style: theme.textTheme.titleSmall),
-        if (phoneOptions.isEmpty)
+        const SizedBox(height: 12),
+        if (main.isEmpty)
+          const Padding(
+            key: ValueKey('pb-no-hd'),
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('Nenhum HD, pendrive ou cartão conectado. Conecte e clique em "Procurar de novo".'),
+          ),
+        ...main,
+        if (advanced.isNotEmpty) ...[
+          _expander(
+            context,
+            key: 'pb-hd-advanced',
+            open: _showHdAdvanced,
+            onToggle: () => setState(() => _showHdAdvanced = !_showHdAdvanced),
+            title: 'Outros lugares (avançado)',
+            subtitle:
+                'Outro disco interno ou uma pasta cadastrada. No mesmo computador das fotos, um defeito nele '
+                'leva as duas cópias.',
+          ),
+          if (_showHdAdvanced) ...advanced,
+        ],
+        Padding(
+          key: const ValueKey('pb-no-system-dest'),
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            'O disco do Windows ($system) não aparece aqui: um backup precisa ficar em outro disco.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+        _nav(
+          next: chosen
+              ? () => setState(() {
+                  _originsPage = true;
+                  _originChoices.removeWhere((k) => _originBlock(k, sources) != null);
+                })
+              : null,
+          why: main.isEmpty && advanced.isEmpty
+              ? 'Conecte um HD, pendrive ou cartão'
+              : 'Escolha para qual HD vai o backup',
+        ),
+      ],
+    );
+  }
+
+  /// "Avançado": fechado até a pessoa abrir (ou até algo de dentro estar escolhido).
+  Widget _expander(
+    BuildContext context, {
+    required String key,
+    required bool open,
+    required VoidCallback onToggle,
+    required String title,
+    required String subtitle,
+  }) => ListTile(
+    key: ValueKey(key),
+    contentPadding: EdgeInsets.zero,
+    leading: Icon(open ? Icons.expand_less : Icons.expand_more),
+    title: Text(title),
+    subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+    onTap: onToggle,
+  );
+
+  // 1b) De onde vêm as fotos: em grupos, sem o HD escolhido, sem repetir nada.
+  // O disco do computador inteiro fica em "Avançado".
+  Widget _chooseOriginsPage(BuildContext context, List<SourceView> sources) {
+    final hdKey = _hdChoice;
+    final hd = hdKey == null ? null : _describe(hdKey, sources);
+    final devices = _devices ?? const <(DeviceInfo, String?)>[];
+    final seen = <String>{}; // caminhos já mostrados (normalizados)
+    bool firstTime(String? path) => path == null || seen.add(_normPath(path));
+    const wholeSystemDisk =
+        'Vai ler o disco do computador inteiro: pode levar horas e inclui arquivos do sistema. Prefira uma pasta, como '
+        'Imagens.';
+
+    Widget? originOption({
+      required String key,
+      required String title,
+      required String subtitle,
+      required IconData icon,
+      String? path,
+      bool available = true,
+      String? unavailable,
+      String? warning,
+    }) {
+      if (key == hdKey) return null;
+      final block = _originBlock(key, sources);
+      if (block == sameLocationSame) return null; // o próprio HD não aparece
+      final enabled = available && block == null;
+      return _option(
+        context,
+        key: 'pb-origin-$key',
+        title: title,
+        subtitle: subtitle,
+        selected: _originChoices.contains(key),
+        enabled: enabled,
+        onTap: () => _toggleOrigin(key),
+        multi: true,
+        icon: icon,
+        note: block ?? (available ? warning : unavailable),
+        warn: enabled && warning != null,
+        tooltip: block != null ? _originProblem(key, sources) : path,
+      );
+    }
+
+    Widget? registered(SourceView s, {String? title, String? warning}) {
+      if (!firstTime(s.isPhone ? null : s.displayPath)) return null;
+      final whole = s.rootRelPath.isEmpty;
+      return originOption(
+        key: s.id,
+        title: title ?? _sourceTitle(s),
+        subtitle: [
+          if (whole || s.isPhone) sourceKindLabel(s.kind) else shortPath(s.displayPath ?? s.name),
+          if (s.isConnected) _connected(s),
+        ].join(' · '),
+        icon: sourceKindIcon(s.kind),
+        path: s.isPhone ? null : s.displayPath,
+        available: s.isConnected,
+        unavailable: 'Desconectado — conecte para escolher',
+        warning: warning,
+      );
+    }
+
+    Widget? folder(String path, {String? title}) {
+      if (!firstTime(path)) return null;
+      return originOption(
+        key: 'dir:$path',
+        title: title ?? _lastName(path),
+        subtitle: '${shortPath(path)} · vai ser cadastrada ao continuar',
+        icon: Icons.folder_outlined,
+        path: path,
+      );
+    }
+
+    // Celular.
+    final phones = <Widget>[
+      for (final s in sources.where((s) => s.isPhone)) ?registered(s),
+      for (final (d, sid) in devices)
+        if (sid == null)
+          ?originOption(
+            key: 'dev:${d.deviceId}',
+            title: '${d.friendlyName}${d.simulated ? ' (simulado)' : ''}',
+            subtitle: 'Celular · ${d.status == 'ok' ? 'Conectado — vai ser cadastrado ao continuar' : 'Conectado'}',
+            icon: Icons.smartphone,
+            available: d.status == 'ok',
+            unavailable: phoneStatusMessage(d) ?? d.status,
+          ),
+    ];
+
+    // Pastas do computador: atalhos, pastas cadastradas e escolhidas.
+    final systemDisk = <Widget>[];
+    final computer = <Widget>[];
+    final otherDrives = <Widget>[];
+    final folders = sources.where((s) => !s.isPhone && s.rootRelPath.isNotEmpty).toList();
+    for (final (name, path) in ref.watch(backupShortcutsProvider)) {
+      final reg = folders.where((s) => s.displayPath != null && _normPath(s.displayPath!) == _normPath(path));
+      final w = reg.isEmpty ? folder(path, title: name) : registered(reg.first, title: '$name (${reg.first.name})');
+      if (w != null) computer.add(w);
+    }
+    for (final s in folders) {
+      if (registered(s) case final w?) (_onComputer(s.displayPath) ? computer : otherDrives).add(w);
+    }
+    for (final path in _pickedFolders) {
+      final w = folder(path);
+      if (w == null) continue;
+      if (_isSystemMount(path) && _normPath(path) == _normPath(_rootOf(path) ?? path)) {
+        systemDisk.add(w);
+      } else {
+        (_onComputer(path) ? computer : otherDrives).add(w);
+      }
+    }
+    // Outros HDs e pendrives: unidades inteiras (cadastradas ou não).
+    for (final s in sources.where((s) => !s.isPhone && s.rootRelPath.isEmpty)) {
+      final system = _isWholeSystemDisk(s);
+      if (registered(s, warning: system ? wholeSystemDisk : null) case final w?) {
+        (system ? systemDisk : otherDrives).add(w);
+      }
+    }
+    for (final (v, sid) in _drives ?? const <(VolumeInfo, String?)>[]) {
+      final mount = v.displayMount;
+      if (sid != null || mount == null || !firstTime(mount)) continue;
+      final kind = SourcesService.kindForVolume(v);
+      final system = v.isSystem || _isSystemMount(mount);
+      final w = originOption(
+        key: 'vol:$mount',
+        title: friendlyDriveName(mount: mount, label: v.label, kind: kind, system: system),
+        subtitle: '${sourceKindLabel(kind)} · vai ser cadastrado ao continuar',
+        icon: sourceKindIcon(kind),
+        warning: system ? wholeSystemDisk : null,
+      );
+      if (w != null) (system ? systemDisk : otherDrives).add(w);
+    }
+
+    final valid = _originChoices.where((k) => _originBlock(k, sources) == null).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _intro(
+          'Escolha uma ou mais origens. As fotos vão para ${hd == null ? 'o HD escolhido' : '"${hd.name}"'}; nada é '
+          'apagado de onde elas vêm.',
+        ),
+        _group(context, 'Celular'),
+        if (phones.isEmpty)
           Padding(
             key: const ValueKey('backup-no-phone'),
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -758,7 +1124,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
               ],
             ),
           ),
-        if (phoneOptions.isEmpty && _phoneHelp)
+        if (phones.isEmpty && _phoneHelp)
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
             child: Text(
@@ -766,61 +1132,44 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
               'arquivos"; no iPhone, toque em "Confiar". Depois clique em "Procurar de novo".',
             ),
           ),
-        ...phoneOptions,
-        const SizedBox(height: 8),
-        Text('Unidades (HD, pendrive, cartão)', style: theme.textTheme.titleSmall),
-        for (final s in disks) registeredOrigin(s),
-        for (final v in newDrives) newDrive(v, origin: true),
-        if (disks.isEmpty && newDrives.isEmpty)
-          const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text('Nenhuma unidade conectada.')),
-        const SizedBox(height: 8),
-        Text('Pastas', style: theme.textTheme.titleSmall),
-        for (final s in folders) registeredOrigin(s),
-        for (final path in _pickedFolders)
-          originOption(
-            key: 'dir:$path',
-            title: path,
-            subtitle: 'Pasta · vai ser cadastrada agora',
-            available: true,
-            icon: Icons.folder_outlined,
-            warning: _isSystemMount(path) ? wholeSystemDisk : null,
-          ),
+        ...phones,
+        _group(context, 'Pastas do computador'),
+        ...computer,
         Card(
           child: ListTile(
             key: const ValueKey('pb-pick-folder'),
             leading: const Icon(Icons.create_new_folder_outlined),
-            title: const Text('Escolher uma pasta…'),
-            subtitle: const Text(r'Uma pasta do computador ou de outro disco (ex.: a pasta Imagens)'),
+            title: const Text('Escolher outra pasta…'),
+            subtitle: const Text('Uma pasta do computador ou de um HD'),
             onTap: () => _pickFolder(sources),
           ),
         ),
-        const SizedBox(height: 16),
-        Text('HD de destino', style: theme.textTheme.titleMedium),
-        if (hdOptions.isEmpty)
+        _group(context, 'Outros HDs e pendrives'),
+        if (otherDrives.isEmpty)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('Nenhum HD conectado. Conecte o HD e clique em "Procurar de novo".'),
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: Text('Nenhum outro HD, pendrive ou cartão conectado.'),
           ),
-        ...hdOptions,
-        if (systemDisk)
-          Padding(
-            key: const ValueKey('pb-no-system-dest'),
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'O disco do Windows (${systemDrive.replaceAll(r'\', '')}) não aparece como destino: um backup precisa '
-              'ficar em outro disco, como um HD externo.',
-              style: theme.textTheme.bodySmall,
-            ),
+        ...otherDrives,
+        if (systemDisk.isNotEmpty) ...[
+          _expander(
+            context,
+            key: 'pb-origin-advanced',
+            open: _showSystemDisk,
+            onToggle: () => setState(() => _showSystemDisk = !_showSystemDisk),
+            title: 'Avançado',
+            subtitle: 'O disco do computador inteiro (${systemDrive.replaceAll(r'\', '')})',
           ),
-        for (final p in problems)
-          Padding(
-            key: const ValueKey('pb-same-place'),
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(p, style: TextStyle(color: theme.colorScheme.error)),
-          ),
-        _nav(next: _originChoices.isNotEmpty && _hdChoice != null && problems.isEmpty ? _confirmChoice : null),
+          if (_showSystemDisk) ...systemDisk,
+        ],
+        _nav(next: valid.isNotEmpty ? _confirmChoice : null, why: 'Escolha pelo menos uma origem'),
       ],
     );
+  }
+
+  static String _lastName(String path) {
+    final parts = path.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty).toList();
+    return parts.isEmpty ? path : parts.last;
   }
 
   Future<void> _refreshConnected() async {
@@ -980,7 +1329,10 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
         ),
         const SizedBox(height: 16),
         progress,
-        _nav(next: ready && whole ? () => _go(2) : null),
+        _nav(
+          next: ready && whole ? () => _go(2) : null,
+          why: whole ? 'Espere terminar a conferência do HD' : 'Escaneie o HD inteiro para continuar',
+        ),
       ],
     );
   }
@@ -1034,7 +1386,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
         ),
         const SizedBox(height: 16),
         ...rows,
-        _nav(next: allReady ? () => _go(3) : null),
+        _nav(next: allReady ? () => _go(3) : null, why: 'Leia e confira todas as origens para continuar'),
       ],
     );
   }
@@ -1218,6 +1570,9 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
               ),
         _nav(
           next: previews != null && previews.isNotEmpty && !_previewing && folderProblem == null ? () => _go(5) : null,
+          why:
+              folderProblem ??
+              (previews != null && previews.isEmpty && !_previewing ? 'Nada a copiar' : 'Calculando como vai ficar…'),
         ),
       ],
     );
@@ -1315,6 +1670,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
           ),
           _nav(
             next: _canStart(previews) ? _startCopy : null,
+            why: _enoughSpace(previews) ? 'Veja o aviso acima' : 'Não há espaço suficiente no HD',
             nextLabel: 'Copiar ${plural(count, 'arquivo', 'arquivos')}',
           ),
         ],

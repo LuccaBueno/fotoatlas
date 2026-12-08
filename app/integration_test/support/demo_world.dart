@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotoatlas/app/demo_mode.dart';
+import 'package:fotoatlas/features/backup/backup_wizard.dart' show backupShortcutsProvider;
 import 'package:fotoatlas/main.dart';
 import 'package:fotoatlas_core/fotoatlas_core.dart';
 import 'package:fotoatlas_fixtures/fotoatlas_fixtures.dart';
@@ -32,6 +33,12 @@ class DemoWorld {
 
   /// Nome da pasta da demonstração → id da fonte cadastrada.
   final Map<String, String> sourceIds;
+
+  /// Atalhos Imagens, Downloads e Área de Trabalho do assistente de backup:
+  /// pastas vazias do temp, nunca as do usuário.
+  List<(String, String)> get shortcuts => [
+    for (final name in const ['Imagens', 'Downloads', 'Área de Trabalho']) (name, p.join(temp.path, 'usuario', name)),
+  ];
 
   /// Pastas da demonstração (relativas a [vol]).
   static const viagens = 'Viagens (mapa)';
@@ -84,6 +91,9 @@ class DemoWorld {
     );
     final world = DemoWorld._(temp, vol, system, core, {});
     addTearDown(world.close);
+    for (final (_, path) in world.shortcuts) {
+      Directory(path).createSync(recursive: true);
+    }
     for (final f in folders) {
       final id = (await core.sources.addPath(p.join(vol.path, f))).sourceId;
       world.sourceIds[f] = id;
@@ -188,7 +198,7 @@ Future<void> pumpDemoApp(WidgetTester tester, DemoWorld world, {List<Override> o
         firstRunGuide: false,
         demoMode: DemoMode.persistent,
         openCore: () async => world.core,
-        testOverrides: overrides,
+        testOverrides: [backupShortcutsProvider.overrideWithValue(world.shortcuts), ...overrides],
       ),
     ),
   );

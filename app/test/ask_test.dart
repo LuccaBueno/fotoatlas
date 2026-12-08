@@ -20,6 +20,8 @@ void main() {
       ('como faço backup de uma pasta do PC?', 'backup'),
       ('backup do pendrive para o HD', 'backup'),
       ('posso usar uma pasta que está no mesmo HD?', 'backup-mesmo-hd'),
+      ('por que o disco C não aparece como destino do backup?', 'backup-disco-do-pc'),
+      ('backup da pasta Downloads', 'backup'),
       ('o app apaga alguma coisa?', 'apaga'),
       ('o que é cópia conferida?', 'copia-conferida'),
       ('por que meu resultado está incompleto?', 'incompleto'),
@@ -124,6 +126,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ask-go-backup')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('backup')), findsOneWidget);
-    expect(find.text('Passo 1 de 6: Escolher as origens e o HD'), findsOneWidget);
+    expect(find.text('Passo 1 de 7: Para qual HD vai o backup?'), findsOneWidget);
   });
 }

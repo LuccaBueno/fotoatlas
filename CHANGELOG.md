@@ -8,6 +8,24 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 - **Roteiro de teste automático:** os passos j.1 e j.4–j.9 de `docs\roteiro-teste-fase-9.md` (mapa no zoom mínimo, dar a volta, ⛶ e Fiji inteira; Desfazer e "Maior qualidade" no Comparar lado a lado; rodapé da seleção com 4 arquivos; aviso e "Pular" da prévia de cópia; passo 1 e passos 5/6 do assistente de backup, com a pasta nova em vários níveis e a cópia conferida no disco) viraram testes de interface com o app de verdade numa janela e a demonstração sintética (`app\integration_test\roteiro_j_test.dart`). A CI roda esses testes a cada mudança e guarda as capturas de tela de cada passo como artefato (`capturas-roteiro-tentativa-N`). O roteiro marca o que ficou automático e o que continua para o olho humano.
 - A CI também roda nos ramos de correção das versões estáveis (`release/1.2.x`, `release/1.3.x`).
 
+## [1.3.0-beta.13] — 2026-12-08 (pré-lançamento)
+
+Traz tudo da `1.3.0-beta.12` e o passo 1 do assistente "Fazer backup para um HD" refeito, pedido no teste manual da beta.12 ("funciona, mas é muito confuso"). Só interface: sem mudança no catálogo (continua na versão 11) nem na cópia.
+
+### Mudado
+- **Passo 1 do backup em duas telas.** Primeiro **"Para qual HD vai o backup?"**: só HDs externos, pendrives e cartões (e pastas que já receberam uma cópia), com o último HD usado num backup já escolhido; outro disco interno ou uma pasta cadastrada ficam em **"Outros lugares (avançado)"**. Depois **"De onde vêm as fotos?"**, em grupos — **Celular**, **Pastas do computador** (com atalhos para Imagens, Downloads e Área de Trabalho) e **Outros HDs e pendrives** —, sem o HD escolhido. O disco inteiro do computador fica escondido em **"Avançado"**, com o aviso de que vai ler o disco todo. O assistente passa a mostrar 7 passos; um backup começado antes continua de onde parou.
+- **Nada aparece duas vezes:** uma pasta já cadastrada no mesmo caminho de um atalho, escolhida de novo em "Escolher outra pasta…" ou a raiz de uma unidade aparecem uma vez só.
+- **Itens indisponíveis em cinza, com o motivo curto em texto normal** ("Desconectado", "Fica dentro do HD do backup"), não em vermelho; o motivo completo aparece ao parar o mouse sobre o nome.
+- **Nomes amigáveis:** "Este computador (C:)", "Pendrive (F:)", "HD externo (H:)" em vez de "Unidade sem nome (C:\)"; caminhos longos encurtados (`C:\…\Pasta\Subpasta`), com o caminho completo ao parar o mouse.
+- **"Continuar" cinza sempre diz por quê**, ao lado do botão: "Escolha para qual HD vai o backup", "Escolha pelo menos uma origem", e nos outros passos o que falta ("Escaneie o HD inteiro para continuar", "Use uma pasta diferente para cada origem.", …).
+- Ajuda ("?") do Início e Pergunte ao FotoAtlas atualizados, com a resposta nova "Por que o disco do computador (C:) não aparece como destino do backup?".
+
+### Corrigido
+- **O disco do Windows aparecia como destino do backup** ("Unidade sem nome (C:\)" em "HD de destino") quando o Windows não o informava como disco do sistema. Agora ele é reconhecido também pela letra do Windows e nunca aparece entre os destinos.
+
+### Testes
+- Testes de tela das duas telas do passo 1 (o `C:\` sem o aviso de sistema fora dos destinos, o último HD já escolhido, grupos, nada repetido, cinza com o motivo, caminho encurtado com o tooltip, "Continuar" com o motivo) e o roteiro j.9 automático refeito com o app de verdade numa janela (capturas `j9-*`). Os atalhos apontam para pastas vazias do temp nos testes.
+
 ## [1.3.0-beta.12] — 2026-12-08 (pré-lançamento)
 
 Traz tudo da `1.3.0-beta.11` e uma correção no Limpar repetidos. Sem mudança no catálogo.

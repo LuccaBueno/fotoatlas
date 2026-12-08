@@ -26,7 +26,9 @@ const helpTopics = [
     'Ver quantas fotos e vídeos estão sem backup (só em 1 lugar).',
     'Clicar num número (ex.: "sem backup") para ver esses arquivos na Biblioteca, já filtrados.',
     'Acompanhar a conferência do conteúdo e o escaneamento.',
-    'Fazer backup para um HD com o assistente — do celular, de pastas do PC, de outro HD, pendrive ou cartão (passo a passo; dá para pausar e continuar).',
+    'Fazer backup para um HD com o assistente: primeiro o HD (HD externo, pendrive ou cartão; o último usado já vem '
+        'escolhido), depois de onde vêm as fotos — celular, pastas do computador (Imagens, Downloads, Área de Trabalho), '
+        'outros HDs e pendrives. Passo a passo; dá para pausar e continuar. O disco do computador nunca é destino.',
     'Ir direto para os dispositivos ou para a comparação.',
     'Ver avisos de arquivos possivelmente corrompidos e de discos que não são verificados há tempo.',
   ], backupLegend: true),

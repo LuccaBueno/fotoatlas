@@ -40,10 +40,11 @@ const askAnswers = [
   AskAnswer(
     'backup',
     'Como faço backup para um HD (do celular, de uma pasta do PC, de outro HD…)?',
-    'No Início, clique em "Fazer backup para um HD". Escolha uma ou mais origens — celular, pasta do PC (ex.: '
-        'Imagens), outro HD, pendrive ou cartão — e o HD de destino. O assistente conhece o HD inteiro, lê as origens, '
-        'compara pelo conteúdo e copia só o que ainda não está no HD, conferindo cada cópia. Dá para pausar e '
-        'continuar depois. Nada é apagado da origem.',
+    'No Início, clique em "Fazer backup para um HD". Primeiro escolha para qual HD vai o backup (HD externo, '
+        'pendrive ou cartão; o último usado já vem escolhido). Depois escolha de onde vêm as fotos — celular, pastas '
+        'do computador (Imagens, Downloads, Área de Trabalho ou outra), outros HDs e pendrives —, uma ou mais. O '
+        'assistente conhece o HD inteiro, lê as origens, compara pelo conteúdo e copia só o que ainda não está no HD, '
+        'conferindo cada cópia. Dá para pausar e continuar depois. Nada é apagado da origem.',
     [
       'backup',
       'celular',
@@ -63,6 +64,9 @@ const askAnswers = [
       'pendrive',
       'cartao',
       'hd externo',
+      'downloads',
+      'area de trabalho',
+      'desktop',
     ],
     AskAction.backup,
   ),
@@ -70,8 +74,19 @@ const askAnswers = [
     'backup-mesmo-hd',
     'Posso fazer backup de uma pasta que já está no HD de destino?',
     'Não: a origem nunca pode ser o mesmo lugar do destino. Uma cópia no mesmo HD não protege as fotos se o HD falhar. '
-        'Se a pasta escolhida estiver dentro do HD de destino, o assistente avisa e pede outra origem ou outro HD.',
-    ['mesmo hd', 'mesmo disco', 'dentro do hd', 'origem e destino', 'mesmo lugar'],
+        'Em "De onde vêm as fotos?", o HD escolhido nem aparece, e uma pasta que fica dentro dele aparece em cinza, '
+        'com o motivo ("Fica dentro do HD do backup"). Escolha outra origem ou volte e escolha outro HD.',
+    ['mesmo hd', 'mesmo disco', 'dentro do hd', 'origem e destino', 'mesmo lugar', 'cinza'],
+    AskAction.backup,
+  ),
+  AskAnswer(
+    'backup-disco-do-pc',
+    'Por que o disco do computador (C:) não aparece como destino do backup?',
+    'Porque um backup precisa ficar fora do computador: se o disco dele falhar, leva as fotos e o backup juntos. Em '
+        '"Para qual HD vai o backup?" aparecem os HDs externos, pendrives e cartões (e pastas que já receberam uma '
+        'cópia); outro disco interno ou uma pasta cadastrada ficam em "Outros lugares (avançado)". Como origem, o '
+        'disco inteiro do computador fica em "Avançado", porque vai ler o disco todo: prefira uma pasta, como Imagens.',
+    ['disco c', 'disco do computador', 'este computador', 'disco do windows', 'avancado', 'c:'],
     AskAction.backup,
   ),
   AskAnswer(
