@@ -140,6 +140,15 @@ String friendlyDriveName({required String? mount, String? label, required String
   return '$what$letter';
 }
 
+/// Nome de uma unidade cadastrada com a letra ("HD Fotos (E:)"); montada numa
+/// pasta (sem letra), com o caminho encurtado.
+String driveTitle(String name, String mount) {
+  final where = RegExp(r'^[a-zA-Z]:\\?$').hasMatch(mount)
+      ? mount.replaceAll(r'\', '')
+      : shortPath(mount.endsWith(r'\') ? mount.substring(0, mount.length - 1) : mount, max: 32);
+  return name.contains(where) ? name : '$name ($where)';
+}
+
 /// Caminho encurtado para caber na tela (`C:\…\Fotos\2024`): a unidade e o
 /// fim do caminho, com no máximo [max] caracteres. O completo vai no tooltip.
 String shortPath(String path, {int max = 48}) {
@@ -620,8 +629,7 @@ class _BackupWizardState extends ConsumerState<BackupWizard> {
     final mount = s.mountPath;
     if (_isSystemMount(mount)) return friendlyDriveName(mount: mount, kind: s.kind, system: true);
     if (mount == null) return s.name;
-    final letter = mount.replaceAll(r'\', '');
-    return s.name.contains(letter) ? s.name : '${s.name} ($letter)';
+    return driveTitle(s.name, mount);
   }
 
   /// Nome e caminho de uma escolha do passo 1.
