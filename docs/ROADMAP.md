@@ -354,6 +354,9 @@ Condições do usuário (2026-11-15):
 - [x] 9.h Teste do usuário (dezembro) e release `1.3.0` estável
   - 2026-12-08: o usuário testou a `1.3.0-beta.13` inteira — demonstração (`docs\roteiro-teste-fase-9.md`) e uso real (catálogo de verdade, Tarefas, o assistente novo com o HD e as pastas dele, Comparar 100%) — e pediu a `1.3.0` estável.
   - `1.3.0` no `release/1.3.x` a partir do commit da `1.3.0-beta.13` (98ab7b6), sem código novo no app: só a versão, o CHANGELOG (resumo desde a `1.2.2`), este ROADMAP e um teste da verificação de atualização (a `1.2.2` e a `1.3.0-beta.13` instaladas encontram a `1.3.0`).
+  - CI 3× verde no commit d94b46c (run 48182606681, tentativas 1–3). Tag `v1.3.0` no d94b46c; instalador gerado a partir da tag.
+  - Release `v1.3.0` publicada em 2026-12-08 e marcada como **Latest** (a `v1.2.2` deixou de ser). SHA-256 de `FotoAtlas-1.3.0-instalador.exe` igual no download novo, no `.sha256` e nas notas: `dd6345816e21fb4dd7336f9d0fecdc6ca8870cb3f8ed117ddf4a0a176a282559`.
+  - Verificação de atualização conferida contra o GitHub de verdade, com o código de cada versão (worktree temporário das tags): a `1.2.2` e a `1.3.0-beta.13` instaladas recebem a `1.3.0`, com o instalador e o `.sha256` para o "Atualizar agora".
 
 ---
 
