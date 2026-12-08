@@ -53,6 +53,10 @@ void main() {
 
     // e.3: "Fazer backup" abre o assistente com a origem já marcada.
     await tapVisible(find.byKey(ValueKey('inbox-backup-$pc')), 1000);
+    // Primeiro o HD (a pasta "HD de backup" da demonstração fica em "Outros lugares (avançado)"); depois as origens.
+    await tapVisible(find.byKey(const ValueKey('pb-hd-advanced')));
+    await tapVisible(find.byKey(ValueKey('pb-hd-${w.sourceIds[DemoWorld.saudeHd]!}')));
+    await tapVisible(find.byKey(const ValueKey('backup-next')), 800);
     final origin = find.byKey(ValueKey('pb-origin-$pc'));
     await until(tester, origin);
     expect(tester.widget<Icon>(find.descendant(of: origin, matching: find.byType(Icon)).first).icon, Icons.check_box);

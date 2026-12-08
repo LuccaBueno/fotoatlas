@@ -100,9 +100,17 @@ OperationView _op(String id, String status, Map<String, int> counts, {String fol
       doneBytes: 0,
     );
 
+/// Atalhos de "Pastas do computador" nos testes (nunca as pastas de verdade).
+const _shortcuts = [
+  ('Imagens', r'C:\Users\Teste\Pictures'),
+  ('Downloads', r'C:\Users\Teste\Downloads'),
+  ('Área de Trabalho', r'C:\Users\Teste\Desktop'),
+];
+
 Widget _app(FakeBackend backend, {BackupStore? store, Future<String?> Function()? pick}) => ProviderScope(
   overrides: [
     backendProvider.overrideWithValue(backend),
+    backupShortcutsProvider.overrideWithValue(_shortcuts),
     if (store != null) backupStoreProvider.overrideWithValue(store),
     if (pick != null) backupFolderPickerProvider.overrideWithValue(pick),
   ],
@@ -196,18 +204,35 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // 1) Escolher: textos genéricos; as dicas de celular só quando pedidas.
-    expect(find.text('Passo 1 de 6: Escolher as origens e o HD'), findsOneWidget);
+    // 1) Primeiro o HD, depois as origens; o Continuar cinza diz por quê.
+    expect(find.text('Passo 1 de 7: Para qual HD vai o backup?'), findsOneWidget);
     expect(find.textContaining('Nada é apagado da origem nem do HD'), findsOneWidget);
-    expect(find.textContaining('Transferência de arquivos'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('pb-origin-p1')));
+    expect(find.byKey(const ValueKey('pb-origin-p1')), findsNothing, reason: 'origens só na tela seguinte');
+    String? why() {
+      final f = find.byKey(const ValueKey('backup-next-why'));
+      return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
+    }
+
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
+    expect(why(), 'Escolha para qual HD vai o backup');
     await tester.tap(find.byKey(const ValueKey('pb-hd-hd')));
+    await tester.pump();
+    expect(why(), isNull);
+    await next();
+    // Textos genéricos; as dicas de celular só quando pedidas.
+    expect(find.text('Passo 2 de 7: De onde vêm as fotos?'), findsOneWidget);
+    expect(find.textContaining('Transferência de arquivos'), findsNothing);
+    expect(find.byKey(const ValueKey('pb-hd-hd')), findsNothing);
+    expect(find.byKey(const ValueKey('pb-origin-hd')), findsNothing, reason: 'o HD escolhido não aparece');
+    expect(why(), 'Escolha pelo menos uma origem');
+    await tester.tap(find.byKey(const ValueKey('pb-origin-p1')));
     await tester.pump();
     await next();
 
     // 2) O HD não foi escaneado inteiro: explica e escaneia.
     expect(find.textContaining('Senão posso copiar fotos que você já tem nele'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
+    expect(why(), 'Escaneie o HD inteiro para continuar');
     await tester.tap(find.byKey(const ValueKey('pb-scan')));
     await tester.pumpAndSettle();
     expect(backend.calls, contains('scan:hd'));
@@ -222,11 +247,11 @@ void main() {
     expect((await store.load())!.step, 1);
     await tester.tap(find.byKey(const ValueKey('home-backup')));
     await tester.pumpAndSettle();
-    expect(find.text('Passo 2 de 6: Conhecer o HD inteiro'), findsOneWidget);
+    expect(find.text('Passo 3 de 7: Conhecer o HD inteiro'), findsOneWidget);
     await next();
 
     // 3) Ler a origem (celular: o aviso de desbloquear aparece aqui).
-    expect(find.text('Passo 3 de 6: Ler as origens'), findsOneWidget);
+    expect(find.text('Passo 4 de 7: Ler as origens'), findsOneWidget);
     expect(find.textContaining('mantenha-o desbloqueado'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('pb-scan-p1')));
     await tester.pumpAndSettle();
@@ -309,9 +334,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    await tester.tap(find.byKey(const ValueKey('pb-hd-hd')));
+    await tester.pump();
+    await next();
     await tester.tap(find.byKey(const ValueKey('pb-origin-p1')));
     await tester.tap(find.byKey(const ValueKey('pb-origin-pc')));
-    await tester.tap(find.byKey(const ValueKey('pb-hd-hd')));
     await tester.pump();
     await next();
     await next(); // O HD já foi escaneado inteiro.
@@ -321,6 +348,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pb-scan-p1')));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('backup-next-why'))).data,
+      'Leia e confira todas as origens para continuar',
+    );
     await tester.tap(find.byKey(const ValueKey('pb-scan-pc')));
     await tester.pumpAndSettle();
     expect(backend.calls, containsAll(['scan:p1', 'scan:pc']));
@@ -348,6 +379,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('pb-folder-problem')), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('backup-next-why'))).data,
+      'Use uma pasta diferente para cada origem.',
+    );
     await tester.enterText(find.byKey(const ValueKey('pb-folder-pc')), 'Backup do PC – Pictures');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
@@ -404,53 +439,60 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-backup')));
     await tester.pumpAndSettle();
-    expect(find.text('Celular · Conectado — vai ser cadastrado agora'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('pb-origin-dev:d9')));
-    await tester.tap(find.byKey(const ValueKey('pb-pick-folder')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey(r'pb-origin-dir:C:\Users\Teste\Pictures')), findsOneWidget);
+    // HD novo, com nome amigável (sem "Unidade sem nome").
+    expect(find.text('Backup (F:)'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey(r'pb-hd-vol:F:\')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('backup-next')));
     await tester.pumpAndSettle();
+    expect(find.text('Celular · Conectado — vai ser cadastrado ao continuar'), findsOneWidget);
+    expect(find.byKey(const ValueKey(r'pb-origin-vol:F:\')), findsNothing, reason: 'é o HD escolhido');
+    await tester.tap(find.byKey(const ValueKey('pb-origin-dev:d9')));
+    // Escolher a pasta Imagens pelo seletor marca o atalho (não aparece duas vezes).
+    await tester.tap(find.byKey(const ValueKey('pb-pick-folder')));
+    await tester.pumpAndSettle();
+    final pictures = find.byKey(const ValueKey(r'pb-origin-dir:C:\Users\Teste\Pictures'));
+    expect(pictures, findsOneWidget);
+    expect(find.descendant(of: pictures, matching: find.text('Imagens')), findsOneWidget);
+    expect(find.descendant(of: pictures, matching: find.byIcon(Icons.check_box)), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('backup-next')));
+    await tester.pumpAndSettle();
     expect(backend.calls, containsAll(['addPhone:d9', r'add:F:\', r'add:C:\Users\Teste\Pictures']));
-    expect(find.text('Passo 2 de 6: Conhecer o HD inteiro'), findsOneWidget);
+    expect(find.text('Passo 3 de 7: Conhecer o HD inteiro'), findsOneWidget);
   });
 
-  testWidgets('uma pasta dentro do HD de destino não pode ser origem', (tester) async {
+  testWidgets('uma pasta dentro do HD de destino: cinza, com o motivo curto (não vermelho) e o completo no tooltip', (
+    tester,
+  ) async {
     final backend = FakeBackend([_hd(whole: DateTime.utc(2026, 11, 27, 10))]);
     await tester.pumpWidget(_app(backend, pick: () async => r'E:\Fotos antigas'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-backup')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('pb-pick-folder')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pb-hd-hd')));
     await tester.pump();
-    // A pasta sai das origens e mostra o motivo nela mesma (antes: marcada, com o erro no rodapé).
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey(r'pb-origin-dir:E:\Fotos antigas')),
-        matching: find.textContaining(r'"E:\Fotos antigas" fica dentro do HD de destino "HD Fotos"'),
-      ),
-      findsOneWidget,
-    );
-    expect(tester.widget<ListTile>(find.byKey(const ValueKey(r'pb-origin-dir:E:\Fotos antigas'))).enabled, isFalse);
-    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
-
-    // O próprio HD como origem também não: desligado, "é o destino".
-    final hdAsOrigin = find.byKey(const ValueKey('pb-origin-hd'));
-    expect(tester.widget<ListTile>(hdAsOrigin).enabled, isFalse);
-    expect(find.descendant(of: hdAsOrigin, matching: find.textContaining('é o destino')), findsOneWidget);
-    await tester.tap(hdAsOrigin);
+    await tester.tap(find.byKey(const ValueKey('backup-next')));
+    await tester.pumpAndSettle();
+    // O próprio HD não aparece como origem.
+    expect(find.byKey(const ValueKey('pb-origin-hd')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('pb-pick-folder')));
+    await tester.pumpAndSettle();
+    final inside = find.byKey(const ValueKey(r'pb-origin-dir:E:\Fotos antigas'));
+    expect(tester.widget<ListTile>(inside).enabled, isFalse);
+    final note = tester.widget<Text>(find.byKey(const ValueKey(r'pb-origin-dir:E:\Fotos antigas-note')));
+    expect(note.data, 'Fica dentro do HD do backup');
+    expect(note.style?.color, isNull, reason: 'texto normal (cinza do item desligado), não vermelho');
+    final tip = tester.widget<Tooltip>(find.descendant(of: inside, matching: find.byType(Tooltip)));
+    expect(tip.message, contains(r'"E:\Fotos antigas" fica dentro do HD de destino "HD Fotos (E:)"'));
+    await tester.tap(inside);
     await tester.pump();
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('backup-next-why'))).data, 'Escolha pelo menos uma origem');
     expect(backend.calls.where((c) => c.startsWith('add')), isEmpty);
   });
 
-  testWidgets('passo 1: o HD de destino sai das origens, o disco do Windows não é destino e, como origem, avisa', (
-    tester,
-  ) async {
+  testWidgets('passo 1 em duas telas: o disco do Windows nunca é destino; origens em grupos, sem o HD escolhido, '
+      'sem repetidos e o disco inteiro do PC em "Avançado"', (tester) async {
     const lucca = SourceView(
       id: 'lucca',
       name: 'LuccaHD',
@@ -469,6 +511,14 @@ void main() {
       mountPath: r'F:\',
       freeBytes: 1 << 40,
     );
+    const old = SourceView(
+      id: 'old',
+      name: 'HD antigo',
+      kind: 'external_hd',
+      rootRelPath: '',
+      state: SourceState.disconnected,
+      mountPath: r'H:\',
+    );
     final windows = SourceView(
       id: 'c',
       name: 'Disco local',
@@ -485,8 +535,27 @@ void main() {
       state: SourceState.connected,
       mountPath: r'C:\',
     );
-    final backend = FakeBackend([lucca, hd2, windows, pasta]);
-    await tester.pumpWidget(_app(backend, pick: () async => systemDrive));
+    // A mesma pasta do atalho "Imagens", já cadastrada: aparece uma vez só.
+    final pictures = _pictures();
+    const longPath = r'C:\Users\Teste\Documents\Fotos da família antigas\Digitalizadas em 2019\Álbum da vovó\Parte 2';
+    final backend = FakeBackend([lucca, hd2, old, windows, pasta, pictures])
+      // O C:\ sem o aviso de sistema e sem nome (o bug: "Unidade sem nome (C:\)" em HD de destino).
+      ..fakeDrives = [
+        (
+          VolumeInfo(
+            guidPath: r'\?\Volume{c}\',
+            mountPoints: [systemDrive],
+            fileSystem: 'NTFS',
+            serial: 3,
+            totalBytes: 1 << 40,
+            freeBytes: 1 << 39,
+            driveType: 'fixed',
+          ),
+          null,
+        ),
+      ];
+    var pick = systemDrive;
+    await tester.pumpWidget(_app(backend, pick: () async => pick));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-backup')));
     await tester.pumpAndSettle();
@@ -494,54 +563,161 @@ void main() {
     bool checked(String key) =>
         (tester.widget<Icon>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Icon)).first)).icon ==
         Icons.check_box;
-
-    // Nada vem marcado como origem.
-    for (final id in ['lucca', 'hd2', 'c', 'tb']) {
-      expect(checked('pb-origin-$id'), isFalse, reason: id);
+    Future<void> next() async {
+      await tester.tap(find.byKey(const ValueKey('backup-next')));
+      await tester.pumpAndSettle();
     }
-    // O disco do Windows não é opção de destino, e diz por quê.
-    expect(find.byKey(const ValueKey('pb-hd-c')), findsNothing);
-    expect(find.byKey(const ValueKey('pb-no-system-dest')), findsOneWidget);
-    // Como origem, avisa que lê o disco inteiro e sugere uma pasta.
-    expect(find.byKey(const ValueKey('pb-origin-c-note')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('pb-origin-c-note'))).data, contains('Escolher uma pasta…'));
 
-    // Escolher a raiz do C:\ em "Escolher uma pasta…" marca o disco cadastrado, com o aviso.
+    // 1a) Só os HDs: o disco do Windows não aparece (nem cadastrado, nem como unidade nova), e diz por quê.
+    expect(find.byKey(const ValueKey('pb-hd-c')), findsNothing);
+    expect(find.byKey(ValueKey('pb-hd-vol:$systemDrive')), findsNothing);
+    expect(find.textContaining('Unidade sem nome'), findsNothing);
+    expect(find.textContaining('Este computador'), findsNothing);
+    expect(find.byKey(const ValueKey('pb-no-system-dest')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pb-origin-lucca')), findsNothing, reason: 'nada de origem nesta tela');
+    // Desconectado: cinza, com o motivo em texto normal.
+    expect(tile('pb-hd-old').enabled, isFalse);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('pb-hd-old-note'))).style?.color, isNull);
+    // Pastas que nunca receberam cópia ficam em "Outros lugares (avançado)".
+    expect(find.byKey(const ValueKey('pb-hd-tb')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('pb-hd-advanced')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('pb-hd-tb')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('pb-hd-lucca')));
+    await tester.pump();
+    await next();
+
+    // 1b) Grupos; o HD escolhido não aparece; o C:\ inteiro só em "Avançado".
+    expect(find.text('Celular'), findsOneWidget);
+    expect(find.text('Pastas do computador'), findsOneWidget);
+    expect(find.text('Outros HDs e pendrives'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pb-origin-lucca')), findsNothing);
+    expect(tile('pb-origin-hd2').enabled, isTrue);
+    expect(tile('pb-origin-old').enabled, isFalse);
+    for (final id in ['hd2', 'tb', 'pc']) {
+      expect(checked('pb-origin-$id'), isFalse, reason: 'nada vem marcado: $id');
+    }
+    // Atalhos: Imagens é a pasta já cadastrada (uma vez só); Downloads e Área de Trabalho, pastas novas.
+    expect(find.byKey(const ValueKey(r'pb-origin-dir:C:\Users\Teste\Pictures')), findsNothing);
+    expect(
+      find.descendant(of: find.byKey(const ValueKey('pb-origin-pc')), matching: find.text('Imagens (Pictures)')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey(r'pb-origin-dir:C:\Users\Teste\Downloads')), findsOneWidget);
+    expect(find.byKey(const ValueKey(r'pb-origin-dir:C:\Users\Teste\Desktop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pb-origin-c')), findsNothing, reason: 'escondido em "Avançado"');
+    expect(find.byKey(ValueKey('pb-origin-vol:$systemDrive')), findsNothing, reason: 'nem repetido como unidade');
+    await tester.tap(find.byKey(const ValueKey('pb-origin-advanced')));
+    await tester.pump();
+    expect(
+      find.descendant(of: find.byKey(const ValueKey('pb-origin-c')), matching: find.text('Este computador (C:)')),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('pb-origin-c-note'))).data,
+      contains('Vai ler o disco do computador inteiro'),
+    );
+    expect(find.byKey(ValueKey('pb-origin-vol:$systemDrive')), findsNothing, reason: 'o C:\\ aparece uma vez só');
+
+    // Escolher a raiz do C:\ pelo seletor marca o disco cadastrado (não cria outro item).
     await tester.tap(find.byKey(const ValueKey('pb-pick-folder')));
     await tester.pumpAndSettle();
     expect(checked('pb-origin-c'), isTrue);
-    expect(find.byKey(const ValueKey('pb-origin-c-note')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('pb-origin-c')));
     await tester.pump();
     expect(checked('pb-origin-c'), isFalse);
 
-    // Marcou o LuccaHD como origem e depois escolheu ele como destino: sai das origens.
-    await tester.tap(find.byKey(const ValueKey('pb-origin-lucca')));
-    await tester.pump();
-    expect(checked('pb-origin-lucca'), isTrue);
-    await tester.tap(find.byKey(const ValueKey('pb-hd-lucca')));
-    await tester.pump();
-    expect(checked('pb-origin-lucca'), isFalse);
-    expect(tile('pb-origin-lucca').enabled, isFalse);
+    // Caminho longo: encurtado, com o completo no tooltip.
+    pick = longPath;
+    await tester.tap(find.byKey(const ValueKey('pb-pick-folder')));
+    await tester.pumpAndSettle();
+    final long = find.byKey(const ValueKey('pb-origin-dir:$longPath'));
+    expect(find.descendant(of: long, matching: find.textContaining(longPath)), findsNothing);
     expect(
-      find.descendant(of: find.byKey(const ValueKey('pb-origin-lucca')), matching: find.textContaining('é o destino')),
+      find.descendant(of: long, matching: find.textContaining(r'C:\…\Digitalizadas em 2019\Álbum da vovó\Parte 2')),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('pb-same-place')), findsNothing, reason: 'nada de erro no rodapé');
-    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNull);
+    expect(tester.widget<Tooltip>(find.descendant(of: long, matching: find.byType(Tooltip))).message, longPath);
+    await tester.tap(long);
+    await tester.pump();
 
-    // Com uma origem de verdade, dá para continuar.
     await tester.tap(find.byKey(const ValueKey('pb-origin-tb')));
     await tester.pump();
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNotNull);
+    expect(find.byKey(const ValueKey('backup-next-why')), findsNothing);
 
-    // Trocar o destino: as origens se ajustam (o LuccaHD volta a poder ser origem, sem vir marcado).
+    // Voltar e trocar o HD: o LuccaHD volta como origem (sem vir marcado) e o HD2 some.
+    await tester.tap(find.byKey(const ValueKey('backup-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('Passo 1 de 7: Para qual HD vai o backup?'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('pb-hd-hd2')));
     await tester.pump();
+    await next();
     expect(tile('pb-origin-lucca').enabled, isTrue);
     expect(checked('pb-origin-lucca'), isFalse);
-    expect(tile('pb-origin-hd2').enabled, isFalse);
+    expect(find.byKey(const ValueKey('pb-origin-hd2')), findsNothing);
     expect(checked('pb-origin-tb'), isTrue);
+  });
+
+  testWidgets('o último HD usado num backup já vem escolhido', (tester) async {
+    const hd2 = SourceView(
+      id: 'hd2',
+      name: 'HD2',
+      kind: 'external_hd',
+      rootRelPath: '',
+      state: SourceState.connected,
+      mountPath: r'F:\',
+    );
+    OperationView copy(String id, String dest, DateTime at, {String? origin}) => OperationView(
+      id: id,
+      kind: 'copy',
+      status: OpStatus.completed,
+      destSourceId: dest,
+      destName: dest,
+      destFolder: '',
+      template: '{original}',
+      createdAt: at,
+      counts: const {},
+      totalItems: 1,
+      totalBytes: 1,
+      doneBytes: 1,
+      origin: origin,
+    );
+    final backend = FakeBackend([_phone(), _hd(), hd2])
+      ..operations = [
+        copy('a', 'hd', DateTime.utc(2026, 12, 1), origin: 'backup'),
+        copy('b', 'hd2', DateTime.utc(2026, 12, 7), origin: 'backup'),
+        copy('c', 'hd', DateTime.utc(2026, 12, 8)), // cópia comum, não backup
+      ];
+    await tester.pumpWidget(_app(backend));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-backup')));
+    await tester.pumpAndSettle();
+    final chosen = find.byKey(const ValueKey('pb-hd-hd2'));
+    expect(find.descendant(of: chosen, matching: find.byIcon(Icons.radio_button_checked)), findsOneWidget);
+    expect(find.descendant(of: chosen, matching: find.textContaining('usado no último backup')), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('backup-next'))).onPressed, isNotNull);
+  });
+
+  test('nomes amigáveis e caminhos encurtados', () {
+    expect(friendlyDriveName(mount: r'C:\', kind: 'internal', system: true), 'Este computador (C:)');
+    expect(friendlyDriveName(mount: r'E:\', label: 'Backup', kind: 'external_hd'), 'Backup (E:)');
+    expect(friendlyDriveName(mount: r'F:\', kind: 'usb_stick'), 'Pendrive (F:)');
+    expect(friendlyDriveName(mount: r'G:\', kind: 'memory_card'), 'Cartão de memória (G:)');
+    expect(friendlyDriveName(mount: r'H:\', kind: 'external_hd'), 'HD externo (H:)');
+    expect(driveTitle('HD Fotos', r'E:\'), 'HD Fotos (E:)');
+    expect(driveTitle('Unidade E:', r'E:\'), 'Unidade E:');
+    expect(driveTitle('HD 2', r'C:\Montagens\HD 2\'), r'HD 2 (C:\Montagens\HD 2)');
+    expect(driveTitle('HD 2', r'C:\Montagens de discos externos\Backups da família\HD 2\'), r'HD 2 (C:\…\Backups da família\HD 2)');
+    expect(shortPath(r'C:\Fotos'), r'C:\Fotos');
+    final short = shortPath(r'C:\Users\Teste\Documents\Muito longo mesmo\Pasta de fotos\2024\Julho', max: 30);
+    expect(short, r'C:\…\Pasta de fotos\2024\Julho');
+    expect(short.length, lessThanOrEqualTo(30));
+    expect(shortPath('C:\\${'x' * 80}', max: 20).length, 20);
+    expect(sameLocationShort(originPath: r'E:\Fotos', hdPath: r'E:\'), 'Fica dentro do HD do backup');
+    expect(sameLocationShort(originPath: r'E:\', hdPath: r'E:\Backup'), 'O HD do backup fica dentro dela');
+    expect(sameLocationShort(originPath: r'E:\', hdPath: r'e:'), sameLocationSame);
+    expect(sameLocationShort(originPath: r'C:\Fotos', hdPath: r'E:\'), isNull);
   });
 
   testWidgets('"Pasta no HD" que não existe: prévia e passo 6 com o caminho completo, as pastas novas e a cópia com '
@@ -636,8 +812,10 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.tap(find.byKey(const ValueKey('pb-origin-tb')));
     await tester.tap(find.byKey(const ValueKey('pb-hd-lucca')));
+    await tester.pump();
+    await next();
+    await tester.tap(find.byKey(const ValueKey('pb-origin-tb')));
     await tester.pump();
     await next();
     await next(); // HD já escaneado inteiro

@@ -89,13 +89,13 @@ Em **Dispositivos**, **Escanear** o OneDrive (**Tudo**). Em alguns segundos: **C
 
 Abra a demonstração com `v1.4.0-beta.2` (comando em "Antes de começar"; troque `v1.4.0-beta.1` por `v1.4.0-beta.2`). Use as pastas do item a ("HD de backup") e o "HD" do item f do roteiro da Fase 9 (`%USERPROFILE%\AppData\Local\Temp\fotoatlas_demo_persistente\celular\HD`, cadastrado e escaneado; ele faz o papel do 2º HD).
 
-**b.1. O atalho.** No **Início**, clique em **Copiar um HD para outro HD**: o assistente abre na opção **Copiar um HD para outro HD (2ª cópia)**, com a explicação ("Copia para o outro HD só o que ainda não está nele, com as mesmas pastas. Nunca apaga nem substitui nada…") e **sem** a parte de celulares. A mesma opção existe no topo do passo 1 de **Fazer backup para um HD**.
+**b.1. O atalho.** No **Início**, clique em **Copiar um HD para outro HD**: o assistente abre na opção **Copiar um HD para outro HD (2ª cópia)**, com a explicação ("Copia para o outro HD só o que ainda não está nele, com as mesmas pastas. Nunca apaga nem substitui nada…") e, na tela "De onde vêm as fotos?", **sem** a parte de celulares. A mesma opção existe no topo da 1ª tela ("Para qual HD vai o backup?") de **Fazer backup para um HD** (desde a `1.3.0-beta.13`, o passo 1 tem duas telas: primeiro o HD, depois as origens).
 > **[automático]** (captura `b1-assistente-2a-copia`).
 
-**b.2. Mesmo disco físico não vale.** Se origem e destino ficarem no mesmo disco físico (ex.: duas partições do mesmo HD), a origem aparece desligada com "… fica no mesmo disco físico que o HD … Uma 2ª cópia precisa ficar em outro disco: se ele falhar, as duas se perdem juntas."
+**b.2. Mesmo disco físico não vale.** Se origem e destino ficarem no mesmo disco físico (ex.: duas partições do mesmo HD), a origem aparece em cinza na tela "De onde vêm as fotos?", com o motivo curto "No mesmo disco físico do HD do backup" (parando o mouse sobre o nome: "… fica no mesmo disco físico que o HD … Uma 2ª cópia precisa ficar em outro disco: se ele falhar, as duas se perdem juntas.").
 > **[automático]**, com dois discos simulados (captura `b2-mesmo-disco-bloqueado`). Na demonstração do seu PC não dá para ver: todas as pastas ficam no mesmo disco, e o disco deste PC não é identificado com certeza (o FotoAtlas não bloqueia o que não consegue afirmar; o painel da Saúde continua contando um lugar só).
 
-**b.3. Copiar.** Marque "HD de backup" como origem e o "HD" como destino. Siga os passos (escaneie o que for pedido).
+**b.3. Copiar.** Escolha o "HD" como destino (na 1ª tela; se ele ainda não recebeu nenhuma cópia, fica em **Outros lugares (avançado)**), **Continuar** e marque "HD de backup" como origem. Siga os passos (escaneie o que for pedido).
 > **[automático]**.
 
 **b.4. As mesmas pastas.** No passo 5, a **Pasta no HD** já vem com o caminho da origem dentro do disco dela (`Saúde do backup\HD de backup`), com **Manter as pastas da origem**: no 2º HD a estrutura fica igual à do 1º (para um HD cadastrado inteiro, a raiz).
@@ -162,7 +162,7 @@ Copy-Item -LiteralPath "$env:USERPROFILE\AppData\Local\Temp\fotoatlas_demo_persi
 Em cerca de 1 minuto (o Windows avisa a mudança; o FotoAtlas espera 1 minuto juntando avisos), o Início mostra "1 foto ou vídeo novo em "Fotos" desde … — 1 sem backup." com **Ver**, **Fazer backup** e **Dispensar** (se a foto já tiver cópia em outro disco, ela não conta como "sem backup"; como as pastas da demonstração ficam no mesmo disco, aqui ela conta). Arquivos ainda baixando (`.crdownload`, `.part`, `.tmp`) não contam.
 > **[automático]** (captura `e2-foto-nova-sem-backup`; no teste a releitura é pedida direto, e o aviso do Windows tem teste próprio no core). **Para você olhar:** o tempo até o aviso aparecer com o FotoAtlas aberto.
 
-**e.3. Fazer backup.** Abre o assistente com `Fotos` já marcada como origem.
+**e.3. Fazer backup.** Abre o assistente: escolha o HD na 1ª tela e, em "De onde vêm as fotos?", `Fotos` já vem marcada como origem.
 > **[automático]** (captura `e3-assistente-com-a-origem`).
 
 **e.4. Dispensar.** O aviso some até chegarem outras fotos. Nada foi copiado.

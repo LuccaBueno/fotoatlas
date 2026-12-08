@@ -4,6 +4,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+### Mudado
+- **Passo 1 do assistente "Fazer backup para um HD" em duas telas**, trazido da `1.3.0-beta.13` (veja lá): primeiro "Para qual HD vai o backup?" (sem o disco do Windows, o último HD já escolhido), depois "De onde vêm as fotos?" em grupos, sem repetidos, itens indisponíveis em cinza com o motivo curto, nomes amigáveis e "Continuar" cinza dizendo por quê. Na `main`, o modo "Copiar um HD para outro HD (2ª cópia)" fica no alto da 1ª tela; nele a 2ª tela não mostra celulares.
+
 ### Testes
 - Juntar pastas na tela (`app\test\merge_widgets_test.dart`): o passo 1 que falha ao começar diz o motivo e "Nada foi movido" (e o botão volta); "Conferindo… N de M" com **Cancelar** não move nada; o passo 2 que falha ao começar diz o motivo e "Nada foi para a Lixeira". Faltavam na `1.4.0-beta.6` para dois achados da revisão (erro não aparecia na tela; conferência travando a janela).
 
@@ -17,6 +20,24 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ### Corrigido (documentação)
 - O travamento de ~40 s da CI na `1.4.0-beta.6` **não** foi explicado pelas compilações da CLI dos testes, como estava escrito: na rodada da CI as 7 compilações terminaram 3 min antes do travamento. A investigação (ADR 0007, atualização de 2026-12-08) descartou trava no app, no helper, em arquivo e em porta; o que se viu foi lentidão da máquina inteira. A CLI continua compilada uma vez antes da suíte (menos carga), mas isso não é a correção da causa.
+
+## [1.3.0-beta.13] — 2026-12-08 (pré-lançamento, ramo `release/1.3.x`)
+
+Traz tudo da `1.3.0-beta.12` e o passo 1 do assistente "Fazer backup para um HD" refeito, pedido no teste manual da beta.12 ("funciona, mas é muito confuso"). Só interface: sem mudança no catálogo (continua na versão 11) nem na cópia.
+
+### Mudado
+- **Passo 1 do backup em duas telas.** Primeiro **"Para qual HD vai o backup?"**: só HDs externos, pendrives e cartões (e pastas que já receberam uma cópia), com o último HD usado num backup já escolhido; outro disco interno ou uma pasta cadastrada ficam em **"Outros lugares (avançado)"**. Depois **"De onde vêm as fotos?"**, em grupos — **Celular**, **Pastas do computador** (com atalhos para Imagens, Downloads e Área de Trabalho) e **Outros HDs e pendrives** —, sem o HD escolhido. O disco inteiro do computador fica escondido em **"Avançado"**, com o aviso de que vai ler o disco todo. O assistente passa a mostrar 7 passos; um backup começado antes continua de onde parou.
+- **Nada aparece duas vezes:** uma pasta já cadastrada no mesmo caminho de um atalho, escolhida de novo em "Escolher outra pasta…" ou a raiz de uma unidade aparecem uma vez só.
+- **Itens indisponíveis em cinza, com o motivo curto em texto normal** ("Desconectado", "Fica dentro do HD do backup"), não em vermelho; o motivo completo aparece ao parar o mouse sobre o nome.
+- **Nomes amigáveis:** "Este computador (C:)", "Pendrive (F:)", "HD externo (H:)" em vez de "Unidade sem nome (C:\)"; caminhos longos encurtados (`C:\…\Pasta\Subpasta`), com o caminho completo ao parar o mouse.
+- **"Continuar" cinza sempre diz por quê**, ao lado do botão: "Escolha para qual HD vai o backup", "Escolha pelo menos uma origem", e nos outros passos o que falta ("Escaneie o HD inteiro para continuar", "Use uma pasta diferente para cada origem.", …).
+- Ajuda ("?") do Início e Pergunte ao FotoAtlas atualizados, com a resposta nova "Por que o disco do computador (C:) não aparece como destino do backup?".
+
+### Corrigido
+- **O disco do Windows aparecia como destino do backup** ("Unidade sem nome (C:\)" em "HD de destino") quando o Windows não o informava como disco do sistema. Agora ele é reconhecido também pela letra do Windows e nunca aparece entre os destinos.
+
+### Testes
+- Testes de tela das duas telas do passo 1 (o `C:\` sem o aviso de sistema fora dos destinos, o último HD já escolhido, grupos, nada repetido, cinza com o motivo, caminho encurtado com o tooltip, "Continuar" com o motivo) e o roteiro j.9 automático refeito com o app de verdade numa janela (capturas `j9-*`). Os atalhos apontam para pastas vazias do temp nos testes.
 
 ## [1.3.0-beta.12] — 2026-12-08 (pré-lançamento, ramo `release/1.3.x`)
 

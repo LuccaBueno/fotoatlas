@@ -31,33 +31,39 @@ void main() {
 
     await pumpDemoApp(tester, w);
     await tapAndSettle(tester, find.text('Início').first);
+    final next = find.byKey(const ValueKey('backup-next'));
+    // Uma opção da 1ª tela do passo 1; as pastas da demonstração ficam em "Outros lugares (avançado)".
+    Future<void> chooseHd(String id) async {
+      final option = find.byKey(ValueKey('pb-hd-$id'));
+      if (option.evaluate().isEmpty) await tapVisible(find.byKey(const ValueKey('pb-hd-advanced')));
+      await tapVisible(option);
+    }
+
     // b.1: "Copiar um HD para outro HD" abre o assistente nessa opção (sem celulares).
     await tapVisible(find.byKey(const ValueKey('home-mirror')), 800);
     await until(tester, find.byKey(const ValueKey('pb-mirror-help')));
-    expect(find.text('Celulares'), findsNothing);
     await shot(tester, 'b1-assistente-2a-copia');
 
-    // b.2: origem e destino no mesmo disco físico: a origem fica desligada, com o motivo.
-    await tapVisible(find.byKey(ValueKey('pb-origin-$sameDisk')));
-    expect(checked('pb-origin-$sameDisk'), isTrue);
-    await tapVisible(find.byKey(ValueKey('pb-hd-$origin')));
+    // b.2: origem e destino no mesmo disco físico: a origem fica em cinza, com o motivo.
+    await chooseHd(origin);
+    await tapVisible(next, 800);
+    expect(find.text('Celular'), findsNothing, reason: 'sem celulares na 2ª cópia');
+    expect(find.byKey(ValueKey('pb-origin-$origin')), findsNothing, reason: 'o HD escolhido não aparece');
     expect(tile('pb-origin-$sameDisk').enabled, isFalse);
     expect(checked('pb-origin-$sameDisk'), isFalse);
     expect(
-      find.descendant(
-        of: find.byKey(ValueKey('pb-origin-$sameDisk')),
-        matching: find.textContaining('mesmo disco físico'),
-      ),
-      findsOneWidget,
+      tester.widget<Text>(find.byKey(ValueKey('pb-origin-$sameDisk-note'))).data,
+      'No mesmo disco físico do HD do backup',
     );
     await tester.ensureVisible(find.byKey(ValueKey('pb-origin-$sameDisk')));
     await shot(tester, 'b2-mesmo-disco-bloqueado');
 
     // b.3: origem "HD de backup", destino "HD 2" (outro disco).
-    await tapVisible(find.byKey(ValueKey('pb-hd-$hd2')));
+    await tapVisible(find.byKey(const ValueKey('backup-back')));
+    await chooseHd(hd2);
+    await tapVisible(next, 800);
     await tapVisible(find.byKey(ValueKey('pb-origin-$origin')));
     expect(checked('pb-origin-$origin'), isTrue);
-    final next = find.byKey(const ValueKey('backup-next'));
     Future<void> goOn(String step) async {
       await untilTrue(tester, () => tester.widget<FilledButton>(next).onPressed != null, seconds: 60);
       if (tester.widget<FilledButton>(next).onPressed == null) await shot(tester, 'FALHA-b-$step');
