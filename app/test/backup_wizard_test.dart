@@ -708,7 +708,10 @@ void main() {
     expect(driveTitle('HD Fotos', r'E:\'), 'HD Fotos (E:)');
     expect(driveTitle('Unidade E:', r'E:\'), 'Unidade E:');
     expect(driveTitle('HD 2', r'C:\Montagens\HD 2\'), r'HD 2 (C:\Montagens\HD 2)');
-    expect(driveTitle('HD 2', r'C:\Montagens de discos externos\Backups da família\HD 2\'), r'HD 2 (C:\…\Backups da família\HD 2)');
+    expect(
+      driveTitle('HD 2', r'C:\Montagens de discos externos\Backups da família\HD 2\'),
+      r'HD 2 (C:\…\Backups da família\HD 2)',
+    );
     expect(shortPath(r'C:\Fotos'), r'C:\Fotos');
     final short = shortPath(r'C:\Users\Teste\Documents\Muito longo mesmo\Pasta de fotos\2024\Julho', max: 30);
     expect(short, r'C:\…\Pasta de fotos\2024\Julho');
