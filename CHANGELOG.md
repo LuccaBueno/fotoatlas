@@ -4,6 +4,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+### Testes
+- Juntar pastas na tela (`app\test\merge_widgets_test.dart`): o passo 1 que falha ao começar diz o motivo e "Nada foi movido" (e o botão volta); "Conferindo… N de M" com **Cancelar** não move nada; o passo 2 que falha ao começar diz o motivo e "Nada foi para a Lixeira". Faltavam na `1.4.0-beta.6` para dois achados da revisão (erro não aparecia na tela; conferência travando a janela).
+
+### Corrigido (documentação)
+- O travamento de ~40 s da CI na `1.4.0-beta.6` **não** foi explicado pelas compilações da CLI dos testes, como estava escrito: na rodada da CI as 7 compilações terminaram 3 min antes do travamento. A investigação (ADR 0007, atualização de 2026-12-08) descartou trava no app, no helper, em arquivo e em porta; o que se viu foi lentidão da máquina inteira. A CLI continua compilada uma vez antes da suíte (menos carga), mas isso não é a correção da causa.
+
 ## [1.4.0-beta.6] — 2026-12-07 (pré-lançamento)
 
 Fase 10, etapa 6 (a última da fase). Traz tudo da `1.4.0-beta.5`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item f de `docs\roteiro-teste-fase-10.md`.
@@ -27,7 +33,7 @@ Fase 10, etapa 6 (a última da fase). Traz tudo da `1.4.0-beta.5`. Sem mudança 
 - Core: pares achados, prévia (únicos, repetidos, sufixo, não conferidos bloqueiam, celular recusado), arquivo mudado entre a prévia e o passo 1, Limpar repetidos restrito à pasta que sai.
 - Queda de energia: a CLI é morta em 4 pontos de cada passo; recuperação repetida 3 vezes e retomada, sem perder nem duplicar arquivo.
 - Roteiro da Fase 10, item f, automático com capturas (`app\integration_test\roteiro_fase10f.dart`).
-- A CLI dos testes de falha por kill passa a ser compilada **uma vez, antes** da suíte (CI e `tools\scripts\test-all.ps1`, pela variável `FOTOATLAS_TEST_CLI`). Com o 7º arquivo compilando a CLI junto com os outros testes, testes que abriam o catálogo ficavam mais de 30 s sem resposta (CI e localmente).
+- A CLI dos testes de falha por kill passa a ser compilada **uma vez, antes** da suíte (CI e `tools\scripts\test-all.ps1`, pela variável `FOTOATLAS_TEST_CLI`). Com o 7º arquivo compilando a CLI junto com os outros testes, testes que abriam o catálogo ficavam mais de 30 s sem resposta (CI e localmente). *Correção (2026-12-08): as compilações não explicam o travamento da CI; ver [Não lançado].*
 ## [1.4.0-beta.5] — 2026-12-06 (pré-lançamento)
 
 Fase 10, etapa 5. Traz tudo da `1.4.0-beta.4`. Sem mudança no catálogo (continua na versão 12). Roteiro de teste: item e de `docs\roteiro-teste-fase-10.md`.

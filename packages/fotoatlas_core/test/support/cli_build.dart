@@ -7,10 +7,11 @@ import 'package:test/test.dart';
 /// kill, celular, verificação…).
 ///
 /// Com `FOTOATLAS_TEST_CLI` (o `.exe` compilado **uma vez, antes** da suíte,
-/// pela CI e pelo `tools\scripts\test-all.ps1`) ela é reaproveitada. Compilar
-/// dentro de cada arquivo de teste fazia 7 `dart build cli` rodarem junto com
-/// o resto da suíte; com a 7ª (Fase 10.6), testes que abriam o catálogo
-/// ficavam mais de 30 s sem resposta (run 47930957848 e localmente).
+/// pela CI e pelo `tools\scripts\test-all.ps1`) ela é reaproveitada: são 6
+/// compilações (e 6 executáveis novos para o antivírus conferir) a menos
+/// durante a suíte. Não é a correção do travamento de ~40 s do run
+/// 47930957848, que veio da lentidão da máquina inteira: ver ADR 0007,
+/// atualização de 2026-12-08.
 ///
 /// Sem a variável (rodada avulsa de um arquivo), compila numa pasta
 /// temporária própria, como antes. Devolve o `.exe` e a pasta a apagar no fim

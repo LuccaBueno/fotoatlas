@@ -38,6 +38,26 @@ A prioridade máxima é não perder arquivos, inclusive com interrupção abrupt
 - As capturas (`RenderRepaintBoundary.toImage` da janela inteira, com diálogos) vão para `FOTOATLAS_CAPTURAS` (na CI, artefato `capturas-roteiro-tentativa-N`) ou `app\build\capturas-roteiro`; quando um passo não aparece a tempo, o teste salva uma captura `FALHA-…` antes de falhar.
 - As esperas são por condição (o texto ou a chave esperada aparecer), com prazo largo, nunca por um tempo fixo; os testes de widget com o core real (`app\test`) continuam e cobrem a lógica com mais casos.
 
+## Atualização (2026-12-08, travamento de ~40 s na CI)
+- **O que aconteceu:** na 1ª rodada da CI da `1.4.0-beta.6` (run 47930957848), um teste do `scan_test` ficou 30 s sem resposta do catálogo e estourou o prazo. Localmente, 1 de 10 rodadas teve o mesmo (2 testes). Em todos os casos, o `shutdown_test` rodava ao mesmo tempo que o `scan_test`.
+- **Primeira explicação, errada:** "as compilações da CLI (`dart build cli` no `setUpAll`) travam o catálogo". Localmente, havia uma compilação no intervalo do travamento. Na CI, porém, as 7 compilações terminaram em 02:14 e o travamento foi de 05:20 a 06:02.
+- **Descartado:**
+  - **Trava do app ou do catálogo.** Depois do estouro, o encerramento do teste fechou o catálogo normalmente (`Catalog.close` espera o isolate do SQLite terminar e soltar o arquivo), e os testes seguintes do mesmo arquivo passaram. Um isolate travado teria travado o fechamento também.
+  - **Helper.** Esses testes usam `useHelper: false`.
+  - **Porta.** O app não abre porta.
+  - **Trava de arquivo compartilhado.** Cada teste tem o próprio catálogo no temp. Conferido: uma compilação da CLI só regrava as travas de `.dart_tool\hooks_runner`, nunca a `sqlite3.dll` que os testes carregam.
+  - **O core matando isolates no meio.** Ele não faz isso: o fechamento é cooperativo.
+- **O que os dados mostram:**
+  - No travamento local, a compilação da CLI (um processo separado) levou ~1 min 45 s em vez de ~12 s, no mesmo intervalo. Uma trava dentro do processo de testes não deixaria outro processo lento.
+  - Amostrando a máquina a cada segundo durante 15 rodadas, o antivírus do Windows (`MsMpEng`, proteção em tempo real ligada, como nos runners) usou em média 1,4 e no pico 4,3 dos 6 núcleos. Os testes criam milhares de arquivos novos, e o antivírus confere cada um.
+  - Conclusão: **lentidão da máquina inteira (disco e antivírus), não do FotoAtlas.** No app, uma lentidão assim só atrasa: cada gravação do catálogo espera o disco confirmar (`synchronous=FULL`), e nada se perde.
+- **Não reproduzido de novo:** 33 rodadas depois (6 do `scan_test` com 7 compilações ao lado, 6 da suíte inteira do jeito antigo com prazo de 300 s, 15 da combinação exata que travou). Sem reprodução, não dá para separar disco de antivírus.
+- **O que ficou:**
+  - A CLI compilada uma vez antes da suíte (`FOTOATLAS_TEST_CLI`). Ela tira 6 compilações e 7 executáveis novos (que o antivírus confere) da máquina durante os testes, mas **não está provado que resolve**.
+  - O prazo de 30 s **não** foi aumentado.
+  - Se voltar a acontecer, a evidência a colher é o estado da máquina no intervalo (CPU do `MsMpEng`, fila do disco).
+  - Desligar o antivírus para a pasta de testes na CI deixaria a CI diferente da máquina do usuário. Só com decisão explícita.
+
 ## Consequências
 - **Limitação declarada (R3)**: matar o processo não simula a perda do cache do SO nem um disco que mente sobre o flush. A mitigação é `FlushFileBuffers`, `MOVEFILE_WRITE_THROUGH`, `synchronous=FULL` e uma recuperação que sempre confere os hashes no disco.
 - Os testes de integração e de falha rodam só no Windows (CI `windows-latest`).
