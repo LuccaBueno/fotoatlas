@@ -4,6 +4,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 
 ## [Não lançado]
 
+## [1.4.0] — 2026-12-09
+
+Versão estável da Fase 10 ("Minhas fotos estão seguras?"), com tudo o que foi testado nas `1.4.0-beta.1` a `beta.6` (veja cada uma abaixo). É o mesmo programa da `1.4.0-beta.6` (mais o passo 1 do backup em duas telas e a documentação, listados a seguir), só com o número de versão estável. Teste do usuário (10.7) concluído em 2026-12-09 pelo roteiro `docsoteiro-teste-fase-10.md`.
+
+**Antes de atualizar:** o catálogo passa da versão 11 para a **12** (uma coluna nova, "Onde fica"). O FotoAtlas faz sozinho uma cópia conferida do catálogo antigo (`pre-migracao-v11-<data>.db`, em `%USERPROFILE%\AppData\Roaming\FotoAtlasackups`) antes de mudar. **Um catálogo aberto pela 1.4.0 não abre mais na 1.3.x.** Nenhuma foto é alterada.
+
+### Novidades
+- **Saúde do backup** (em quantos lugares estão suas fotos, regra 3-2-1, "Onde fica" e "O que o FotoAtlas ainda não sabe").
+- **Copiar um HD para outro HD** (2ª cópia que nunca apaga nem substitui).
+- **O que já posso apagar de…** e **E se eu apagar…?** (só listas; nada é apagado).
+- **Lembretes de backup** e rodízio do HD guardado fora de casa.
+- **Pastas de entrada** (aviso de fotos novas sem backup; nada é copiado sozinho).
+- **Pastas parecidas e juntar**, em dois passos separados e confirmados.
+
 ### Mudado
 - **Passo 1 do assistente "Fazer backup para um HD" em duas telas**, trazido da `1.3.0-beta.13` (veja lá): primeiro "Para qual HD vai o backup?" (sem o disco do Windows, o último HD já escolhido), depois "De onde vêm as fotos?" em grupos, sem repetidos, itens indisponíveis em cinza com o motivo curto, nomes amigáveis e "Continuar" cinza dizendo por quê. Na `main`, o modo "Copiar um HD para outro HD (2ª cópia)" fica no alto da 1ª tela; nele a 2ª tela não mostra celulares.
 
