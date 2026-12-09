@@ -4,6 +4,8 @@ Estado do projeto. O Claude Code lê este arquivo no início de cada sessão, ex
 
 Legenda: `[ ]` pendente · `[~]` em andamento · `[x]` concluída · `[!]` bloqueada (ver observação)
 
+**Estado atual (pausa longa desde 2026-12-08):** 1.3.0 estável publicada; 1.4.0-beta.6 na `main` (Fase 10 completa, falta o teste 10.7 do usuário e a 1.4.0 estável). Para retomar, leia `docs\RETOMAR.md`.
+
 **Modo de aprovação:** seguir direto, sem pedir aprovação por fase (usuário disse "pode seguir direto" em 2026-10-26).
 <!-- Se o usuário disser "pode seguir direto", troque a linha acima por: "seguir direto, sem pedir aprovação por fase". -->
 

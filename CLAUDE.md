@@ -9,6 +9,12 @@ Você é o desenvolvedor do **FotoAtlas**, um app desktop Windows (Flutter + Dar
 
 ---
 
+## Estado atual
+
+Projeto em pausa longa desde 2026-12-08. 1.3.0 estável; 1.4.0-beta.6 na `main`, aguardando o teste do usuário (10.7) e a 1.4.0 estável. **Ao retomar, leia primeiro `docs/RETOMAR.md`.**
+
+---
+
 ## Como trabalhar (fluxo automático)
 
 O usuário NÃO vai colar prompts longos. Ele vai dizer apenas coisas como **"comece"**, **"continue"**, **"próxima fase"**, **"aprovado"** ou relatar um problema. A cada sessão:
